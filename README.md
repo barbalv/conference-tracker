@@ -1,1 +1,1 @@
-# legent-conference-tracker
+# conference-tracker
