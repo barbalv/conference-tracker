@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Conference Tracker</title>
+  <style>
+    body {font-family: Arial, Helvetica, sans-serif; margin:2rem;}
+    table {border-collapse: collapse; width: 100%;}
+    th, td {border: 1px solid #ddd; padding: 0.6rem; text-align: left;}
+    th {background-color: #f2f2f2;}
+    tr:hover {background-color:#f9f9f9;}
+  </style>
+</head>
+<body>
+
+<h1>Conference Tracker – basic view</h1>
+
+<table id="conf-table">
+  <thead>
+    <tr>
+      <th>Conference name</th>
+      <th>Date</th>
+      <th>Location</th>
+    </tr>
+  </thead>
+  <tbody>
+    <!-- rows will be filled by JavaScript -->
+  </tbody>
+</table>
+
+<script>
+  // 1. fetch the CSV file from the repository (raw URL)
+  const csvUrl = 'https://raw.githubusercontent.com/barbalv/legent-conference-tracker/main/conferences.csv';
+
+  // 2. simple CSV parser (handles commas inside quotes)
+  function parseCSV(text) {
+    const rows = [];
+    const lines = text.trim().split('\n');
+    const header = lines.shift().split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(h=>h.replace(/^"|"$/g,''));
+    for (const line of lines) {
+      const cols = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,''));
+      const row = {};
+      header.forEach((h,i)=>row[h]=cols[i]||'');
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  // 3. render rows into the table
+  fetch(csvUrl)
+    .then(r => r.text())
+    .then(text => {
+      const data = parseCSV(text);
+      const tbody = document.querySelector('#conf-table tbody');
+      data.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${item.name}</td>
+          <td>${item.date}</td>
+          <td>${item.location}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    })
+    .catch(err => {
+      console.error('Could not load CSV:', err);
+      document.body.insertAdjacentHTML('beforeend',
+        '<p style="color:red;">Error loading conference data.</p>');
+    });
+</script>
+
+</body>
+</html>
