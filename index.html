@@ -9,11 +9,19 @@
     th, td {border: 1px solid #ddd; padding: 0.6rem; text-align: left;}
     th {background-color: #f2f2f2;}
     tr:hover {background-color:#f9f9f9;}
+    #keyword-filters {margin: 1rem 0;}
+    #keyword-filters label {display: inline-block; margin: 0 1rem 0.5rem 0;}
   </style>
 </head>
 <body>
 
 <h1>Conference Tracker – basic view</h1>
+
+<fieldset id="keyword-filters" aria-describedby="filter-help">
+  <legend>Filter by keyword</legend>
+  <p id="filter-help">Select one or more keywords to show conferences matching any selected keyword. Leave all unchecked to show every conference.</p>
+  <div id="keyword-options"></div>
+</fieldset>
 
 <table id="conf-table">
   <thead>
@@ -47,14 +55,52 @@
     return rows;
   }
 
-  // 3. render rows into the table
+  function getKeywords(value) {
+    return value.split(';').map(keyword => keyword.trim()).filter(Boolean);
+  }
+
+  function renderKeywordFilters(data) {
+    const options = document.querySelector('#keyword-options');
+    const keywords = [...new Set(data.flatMap(item => getKeywords(item.keywords)))].sort((a, b) => a.localeCompare(b));
+
+    keywords.forEach((keyword, index) => {
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = keyword;
+      checkbox.id = `keyword-${index}`;
+      checkbox.addEventListener('change', filterRows);
+      label.htmlFor = checkbox.id;
+      label.append(checkbox, ` ${keyword}`);
+      options.appendChild(label);
+    });
+  }
+
+  function filterRows() {
+    const selectedKeywords = new Set(
+      [...document.querySelectorAll('#keyword-options input:checked')]
+        .map(checkbox => checkbox.value.toLocaleLowerCase())
+    );
+
+    document.querySelectorAll('#conf-table tbody tr').forEach(row => {
+      const rowKeywords = getKeywords(row.dataset.keywords).map(keyword => keyword.toLocaleLowerCase());
+      row.hidden = selectedKeywords.size > 0 && !rowKeywords.some(keyword => selectedKeywords.has(keyword));
+    });
+  }
+
+  // 3. render rows into the table and create keyword filters
   fetch(csvUrl)
-    .then(r => r.text())
+    .then(r => {
+      if (!r.ok) throw new Error(`CSV request failed: ${r.status}`);
+      return r.text();
+    })
     .then(text => {
       const data = parseCSV(text);
       const tbody = document.querySelector('#conf-table tbody');
+      renderKeywordFilters(data);
       data.forEach(item => {
         const tr = document.createElement('tr');
+        tr.dataset.keywords = item.keywords;
         [item.name, item.date, item.location, item.keywords].forEach(value => {
           const td = document.createElement('td');
           td.textContent = value;
