@@ -1,4 +1,4 @@
-name,date,location
-"Conference 1","2027-06-12 to 2027-06-14","City 1, Country 1"
-"Conference 2","2027-04-04 to 2027-04-07","City 2, Country 2"
-"Conference 3","2025-09-15 to 2025-09-17","City 3, Country 3"
+name,date,location,keywords
+"Conference 1","2027-06-12 to 2027-06-14","City 1, Country 1","Keyword 1; Keyword 2"
+"Conference 2","2027-04-04 to 2027-04-07","City 2, Country 2","Keyword 2; Keyword 3"
+"Conference 3","2025-09-15 to 2025-09-17","City 3, Country 3","Keyword 1; Keyword 3"
