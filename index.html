@@ -1,119 +1,291 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Conference Tracker</title>
-  <style>
-    body {font-family: Arial, Helvetica, sans-serif; margin:2rem;}
-    table {border-collapse: collapse; width: 100%;}
-    th, td {border: 1px solid #ddd; padding: 0.6rem; text-align: left;}
-    th {background-color: #f2f2f2;}
-    tr:hover {background-color:#f9f9f9;}
-    #keyword-filters {margin: 1rem 0;}
-    #keyword-filters label {display: inline-block; margin: 0 1rem 0.5rem 0;}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conference and Events Tracker</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 16px; color: #222; }
+  h1 { font-size: 1.4em; margin-bottom: 8px; }
+  #status { color: #a00000; }
+  #count { margin: 8px 0; color: #555; font-size: 0.9em; }
+  #clear-filters { padding: 4px 10px; cursor: pointer; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; min-width: 100%; }
+  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left;
+           vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+  th { background: #eef2f7; position: sticky; top: 0; }
+  .col-label { display: block; font-weight: bold; }
+  .filter-arrow { background: none; border: 1px solid #99a; border-radius: 3px;
+                  cursor: pointer; font-size: 0.75em; padding: 1px 4px; margin-top: 2px; }
+  .filter-arrow:hover { background: #dde; }
+  .filter-dropdown { position: fixed; z-index: 1000; background: #fff; border: 1px solid #888;
+                     box-shadow: 0 2px 8px rgba(0,0,0,0.25); padding: 8px;
+                     max-height: 320px; overflow-y: auto; min-width: 180px; }
+  .dd-title { font-weight: bold; margin-bottom: 6px; }
+  .dd-select-all { display: block; margin-bottom: 6px; font-size: 0.9em; color: #555; }
+  .dd-list label { display: block; padding: 2px 0; cursor: pointer; white-space: nowrap; }
+</style>
 </head>
 <body>
 
-<h1>Conference Tracker – basic view</h1>
+<h1>Conference and Events Tracker</h1>
+<p id="status">Loading events…</p>
+<button id="clear-filters" type="button">Clear all filters</button>
+<p id="count"></p>
 
-<fieldset id="keyword-filters" aria-describedby="filter-help">
-  <legend>Filter by keyword</legend>
-  <p id="filter-help">Select one or more keywords to show conferences matching any selected keyword. Leave all unchecked to show every conference.</p>
-  <div id="keyword-options"></div>
-</fieldset>
-
-<table id="conf-table">
-  <thead>
-    <tr>
-      <th>Conference name</th>
-      <th>Date</th>
-      <th>Location</th>
-      <th>Keywords</th>
-    </tr>
-  </thead>
-  <tbody>
-    <!-- rows will be filled by JavaScript -->
-  </tbody>
-</table>
+<div class="table-wrap">
+  <table id="events-table"></table>
+</div>
 
 <script>
-  // 1. fetch the CSV file from the repository (raw URL)
-  const csvUrl = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
+'use strict';
 
-  // 2. simple CSV parser (handles commas inside quotes)
-  function parseCSV(text) {
-    const rows = [];
-    const lines = text.trim().split('\n');
-    const header = lines.shift().split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(h=>h.replace(/^"|"$/g,''));
-    for (const line of lines) {
-      const cols = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,''));
-      const row = {};
-      header.forEach((h,i)=>row[h]=cols[i]||'');
-      rows.push(row);
-    }
-    return rows;
-  }
+// Location of the data file
+const CSV_URL = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
 
-  function getKeywords(value) {
-    return value.split(';').map(keyword => keyword.trim()).filter(Boolean);
-  }
+// Columns whose cells may contain several values separated by "; "
+const MULTI_VALUE_COLUMNS = ['Topics'];
 
-  function renderKeywordFilters(data) {
-    const options = document.querySelector('#keyword-options');
-    const keywords = [...new Set(data.flatMap(item => getKeywords(item.keywords)))].sort((a, b) => a.localeCompare(b));
+// Columns with a dropdown filter
+const FILTERABLE_COLUMNS = ['Name', 'Year', 'Region', 'Country',
+  'Organising institution', 'Type of event', 'Topics', 'Type of participation'];
 
-    keywords.forEach((keyword, index) => {
-      const label = document.createElement('label');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = keyword;
-      checkbox.id = `keyword-${index}`;
-      checkbox.addEventListener('change', filterRows);
-      label.htmlFor = checkbox.id;
-      label.append(checkbox, ` ${keyword}`);
-      options.appendChild(label);
-    });
-  }
+let header = [];
+let activeEvents = [];
+const filters = new Map(); // column name -> Set of selected values
 
-  function filterRows() {
-    const selectedKeywords = new Set(
-      [...document.querySelectorAll('#keyword-options input:checked')]
-        .map(checkbox => checkbox.value.toLocaleLowerCase())
-    );
+document.addEventListener('DOMContentLoaded', function () {
+  document.getElementById('clear-filters').addEventListener('click', function () {
+    filters.clear();
+    renderTable();
+  });
+  document.addEventListener('click', closeDropdown);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDropdown(); });
+  loadData();
+});
 
-    document.querySelectorAll('#conf-table tbody tr').forEach(row => {
-      const rowKeywords = getKeywords(row.dataset.keywords).map(keyword => keyword.toLocaleLowerCase());
-      row.hidden = selectedKeywords.size > 0 && !rowKeywords.some(keyword => selectedKeywords.has(keyword));
-    });
-  }
-
-  // 3. render rows into the table and create keyword filters
-  fetch(csvUrl)
-    .then(r => {
-      if (!r.ok) throw new Error(`CSV request failed: ${r.status}`);
-      return r.text();
-    })
-    .then(text => {
-      const data = parseCSV(text);
-      const tbody = document.querySelector('#conf-table tbody');
-      renderKeywordFilters(data);
-      data.forEach(item => {
-        const tr = document.createElement('tr');
-        tr.dataset.keywords = item.keywords;
-        [item.name, item.date, item.location, item.keywords].forEach(value => {
-          const td = document.createElement('td');
-          td.textContent = value;
-          tr.appendChild(td);
-        });
-        tbody.appendChild(tr);
+function loadData() {
+  fetch(CSV_URL)
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (text) {
+      const rows = parseCSV(text);
+      if (rows.length < 2) throw new Error('the CSV file appears to be empty');
+      header = rows[0].map(function (h) { return h.trim(); });
+      activeEvents = rows.slice(1)
+        .filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); })
+        .map(function (r) {
+          const e = {};
+          header.forEach(function (h, i) { e[h] = (r[i] || '').trim(); });
+          return e;
+        })
+        .filter(isActive);
+      // Chronological order based on the hidden End date column
+      activeEvents.sort(function (a, b) {
+        return String(a['End date']).localeCompare(String(b['End date']));
       });
+      renderTable();
+      document.getElementById('status').textContent = '';
     })
-    .catch(err => {
-      console.error('Could not load CSV:', err);
-      document.body.insertAdjacentHTML('beforeend',
-        '<p style="color:red;">Error loading conference data.</p>');
+    .catch(function (err) {
+      document.getElementById('status').textContent =
+        'Error loading conferences.csv: ' + err.message;
     });
+}
+
+// An event is active if its End date (YYYY-MM-DD) is today or later
+function isActive(e) {
+  const raw = e['End date'];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return true; // keep rows without a valid end date
+  const parts = raw.split('-').map(Number);
+  const end = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return end >= today;
+}
+
+// Values of a cell for filtering purposes (split on ";" for multi-value columns)
+function cellValues(e, col) {
+  const v = e[col] || '';
+  if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
+    return v.split(';').map(function (s) { return s.trim(); })
+            .filter(function (s) { return s !== ''; });
+  }
+  return v === '' ? [] : [v];
+}
+
+function matchesFilters(e) {
+  for (const [col, selected] of filters) {
+    if (!selected || selected.size === 0) continue;
+    const vals = cellValues(e, col);
+    if (!vals.some(function (v) { return selected.has(v); })) return false;
+  }
+  return true;
+}
+
+function renderTable() {
+  const table = document.getElementById('events-table');
+  const thead = document.createElement('thead');
+  const trh = document.createElement('tr');
+  header.forEach(function (col) {
+    if (col === 'End date') return; // hidden helper column
+    const th = document.createElement('th');
+    const label = document.createElement('span');
+    label.className = 'col-label';
+    label.textContent = col;
+    th.appendChild(label);
+    if (FILTERABLE_COLUMNS.indexOf(col) !== -1) {
+      const btn = document.createElement('button');
+      btn.className = 'filter-arrow';
+      btn.type = 'button';
+      btn.textContent = '\u25BE';
+      btn.setAttribute('aria-label', 'Filter ' + col);
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        toggleDropdown(col, btn);
+      });
+      th.appendChild(btn);
+    }
+    trh.appendChild(th);
+  });
+  thead.appendChild(trh);
+
+  const tbody = document.createElement('tbody');
+  const visible = activeEvents.filter(matchesFilters);
+  visible.forEach(function (e) {
+    const tr = document.createElement('tr');
+    header.forEach(function (col) {
+      if (col === 'End date') return;
+      const td = document.createElement('td');
+      if (col === 'Link' && e[col]) {
+        const a = document.createElement('a');
+        a.href = e[col];
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Link';
+        td.appendChild(a);
+      } else {
+        td.textContent = e[col] || '';
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  table.innerHTML = '';
+  table.appendChild(thead);
+  table.appendChild(tbody);
+  document.getElementById('count').textContent =
+    visible.length + ' event(s) shown out of ' + activeEvents.length + ' active.';
+}
+
+// Filter options are built ONLY from the currently active events
+function buildOptions(col) {
+  const set = new Set();
+  activeEvents.forEach(function (e) {
+    cellValues(e, col).forEach(function (v) { set.add(v); });
+  });
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  return Array.from(set).sort(collator.compare);
+}
+
+let openDropdown = null; // { col, panel }
+
+function toggleDropdown(col, btn) {
+  if (openDropdown && openDropdown.col === col) { closeDropdown(); return; }
+  closeDropdown();
+
+  const panel = document.createElement('div');
+  panel.className = 'filter-dropdown';
+
+  const title = document.createElement('div');
+  title.className = 'dd-title';
+  title.textContent = col;
+  panel.appendChild(title);
+
+  const options = buildOptions(col);
+  const selected = filters.get(col) || new Set();
+
+  const selectAllWrap = document.createElement('label');
+  selectAllWrap.className = 'dd-select-all';
+  const selectAll = document.createElement('input');
+  selectAll.type = 'checkbox';
+  selectAll.checked = selected.size === 0;
+  selectAllWrap.appendChild(selectAll);
+  selectAllWrap.appendChild(document.createTextNode(' (Select all)'));
+  panel.appendChild(selectAllWrap);
+
+  const list = document.createElement('div');
+  list.className = 'dd-list';
+  options.forEach(function (opt) {
+    const lab = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = opt;
+    cb.checked = selected.has(opt);
+    cb.addEventListener('change', function () {
+      const cur = filters.get(col) || new Set();
+      if (cb.checked) { cur.add(cb.value); } else { cur.delete(cb.value); }
+      if (cur.size === 0) { filters.delete(col); } else { filters.set(col, new Set(cur)); }
+      renderTable();
+      selectAll.checked = ((filters.get(col) || new Set()).size === 0);
+    });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + opt));
+    list.appendChild(lab);
+  });
+  panel.appendChild(list);
+
+  selectAll.addEventListener('change', function () {
+    if (selectAll.checked) {
+      filters.delete(col);
+    } else {
+      filters.set(col, new Set(options));
+    }
+    renderTable();
+    list.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
+      cb.checked = selectAll.checked;
+    });
+  });
+
+  panel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+  document.body.appendChild(panel);
+
+  const rect = btn.getBoundingClientRect();
+  panel.style.top = (rect.bottom + 4) + 'px';
+  panel.style.left = Math.max(8, rect.left - 100) + 'px';
+  openDropdown = { col: col, panel: panel };
+}
+
+function closeDropdown() {
+  if (openDropdown) { openDropdown.panel.remove(); openDropdown = null; }
+}
+
+// Minimal CSV parser handling quoted fields and escaped quotes ("")
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; }
+      } else { field += c; }
+    } else {
+      if (c === '"') { inQuotes = true; }
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c === '\r') { /* ignored */ }
+      else { field += c; }
+    }
+  }
+  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }
+  return rows.filter(function (r) {
+    return r.length > 1 || (r[0] && r[0].trim() !== '');
+  });
+}
 </script>
 
 </body>

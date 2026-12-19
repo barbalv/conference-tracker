@@ -1,7 +1,21 @@
-name,year,date,location,keywords
-"Conference 6","2027","16-06 to 14-06","City 1, Country 1","Keyword 1; Keyword 2"
-"Conference 2","2026","04-04 to 07-04","City 2, Country 2","Keyword 2; Keyword 3"
-"Conference 3","2025","15-09 to 17-09","City 3, Country 3","Keyword 1; Keyword 3"
-"Conference 1","2027","16-06 to 14-06","City 1, Country 1","Keyword 1; Keyword 2"
-"Conference 2","2026","04-04 to 07-04","City 2, Country 2","Keyword 2; Keyword 3"
-"Conference 3","2025","15-09 to 17-09","City 3, Country 3","Keyword 1; Keyword 3"
+Name,Dates,Year,Region,Country,City,Organising institution,Type of event,Topics,Type of participation,Deadline submission,Link,End date
+Conference 1,5 March to 8 March,2027,Region 1,Country 1,City 1,Institution 1,Type of event 1,Keyword 1; Keyword 6; Keyword 2,Type of participation 1,1 February 2027,https://example.com/conference-1,2027-03-08
+Conference 2,12 January to 15 January,2027,Region 2,Country 2,City 2,Institution 2,Type of event 2,Keyword 3; Keyword 4,Type of participation 2,15 November 2026,https://example.com/conference-2,2027-01-15
+Conference 3,20 May to 23 May,2027,Region 3,Country 3,City 3,Institution 3,Type of event 3,Keyword 2; Keyword 5; Keyword 7,Type of participation 3,10 April 2027,https://example.com/conference-3,2027-05-23
+Conference 4,2 September to 4 September,2027,Region 1,Country 4,City 4,Institution 1,Type of event 1,Keyword 1; Keyword 8,Type of participation 1,1 August 2027,https://example.com/conference-4,2027-09-04
+Conference 5,10 June to 12 June,2027,Region 2,Country 5,City 5,Institution 2,Type of event 2,Keyword 6; Keyword 9; Keyword 3,Type of participation 2,5 May 2027,https://example.com/conference-5,2027-06-12
+Conference 6,14 July to 16 July,2027,Region 3,Country 6,City 6,Institution 3,Type of event 3,Keyword 7; Keyword 2,Type of participation 3,1 June 2027,https://example.com/conference-6,2027-07-16
+Conference 7,3 November to 5 November,2027,Region 1,Country 7,City 7,Institution 4,Type of event 1,Keyword 10; Keyword 1; Keyword 5,Type of participation 1,20 September 2027,https://example.com/conference-7,2027-11-05
+Conference 8,22 February to 25 February,2027,Region 2,Country 8,City 8,Institution 2,Type of event 2,Keyword 4; Keyword 8,Type of participation 2,10 January 2027,https://example.com/conference-8,2027-02-25
+Conference 9,7 April to 9 April,2027,Region 3,Country 9,City 9,Institution 3,Type of event 3,Keyword 9; Keyword 3; Keyword 6,Type of participation 3,1 March 2027,https://example.com/conference-9,2027-04-09
+Conference 10,18 October to 20 October,2027,Region 1,Country 10,City 10,Institution 4,Type of event 1,Keyword 2; Keyword 10,Type of participation 1,5 September 2027,https://example.com/conference-10,2027-10-20
+Conference 11,15 March to 17 March,2026,Region 2,Country 11,City 11,Institution 1,Type of event 2,Keyword 1; Keyword 4; Keyword 7,Type of participation 2,1 February 2026,https://example.com/conference-11,2026-03-17
+Conference 12,9 June to 11 June,2026,Region 3,Country 12,City 12,Institution 2,Type of event 3,Keyword 5; Keyword 8,Type of participation 3,1 May 2026,https://example.com/conference-12,2026-06-11
+Conference 13,21 September to 24 September,2026,Region 1,Country 13,City 13,Institution 3,Type of event 1,Keyword 3; Keyword 6; Keyword 9,Type of participation 1,10 August 2026,https://example.com/conference-13,2026-09-24
+Conference 14,30 November to 2 December,2026,Region 2,Country 14,City 14,Institution 4,Type of event 2,Keyword 7; Keyword 2,Type of participation 2,20 October 2026,https://example.com/conference-14,2026-12-02
+Conference 15,10 December to 12 December,2026,Region 3,Country 15,City 15,Institution 1,Type of event 3,Keyword 1; Keyword 10; Keyword 4,Type of participation 3,1 November 2026,https://example.com/conference-15,2026-12-12
+Conference 16,28 February to 2 March,2027,Region 1,Country 16,City 16,Institution 2,Type of event 1,Keyword 6; Keyword 5,Type of participation 1,15 January 2027,https://example.com/conference-16,2027-03-02
+Conference 17,5 August to 7 August,2027,Region 2,Country 17,City 17,Institution 3,Type of event 2,Keyword 8; Keyword 1; Keyword 3,Type of participation 2,1 July 2027,https://example.com/conference-17,2027-08-07
+Conference 18,1 October to 3 October,2027,Region 3,Country 18,City 18,Institution 4,Type of event 3,Keyword 4; Keyword 9,Type of participation 3,10 September 2027,https://example.com/conference-18,2027-10-03
+Conference 19,25 January to 27 January,2027,Region 1,Country 19,City 19,Institution 1,Type of event 1,Keyword 2; Keyword 7; Keyword 10,Type of participation 1,15 December 2026,https://example.com/conference-19,2027-01-27
+Conference 20,17 December to 19 December,2026,Region 2,Country 20,City 20,Institution 2,Type of event 2,Keyword 5; Keyword 3; Keyword 8,Type of participation 2,1 November 2026,https://example.com/conference-20,2026-12-19
