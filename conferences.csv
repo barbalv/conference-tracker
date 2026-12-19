@@ -1,21 +1,21 @@
 Name,Dates,Year,City,Country,Type of event,Topics,Type of participation,Deadline submission,Link,End date
-Conference 1,5 to 8 March,2027,City 1,Country 1,Type of event 1,Keyword 1; Keyword 6; Keyword 2,Type of participation 1,1 February 2027,https://example.com/conference-1,2027-03-08
-Conference 2,12 to 15 January,2027,City 2,Country 2,Type of event 2,Keyword 3; Keyword 4,Type of participation 2,15 November 2026,https://example.com/conference-2,2027-01-15
-Conference 3,20 May to 23 May,2027,City 3,Country 3,Type of event 3,Keyword 2; Keyword 5; Keyword 7,Type of participation 3,10 April 2027,https://example.com/conference-3,2027-05-23
-Conference 4,2 to 4 September,2027,City 4,Country 4,Type of event 1,Keyword 1; Keyword 8,Type of participation 1,1 August 2027,https://example.com/conference-4,2027-09-04
-Conference 5,10 to 12 June,2027,City 5,Country 5,Type of event 2,Keyword 6; Keyword 9; Keyword 3,Type of participation 2,5 May 2027,https://example.com/conference-5,2027-06-12
-Conference 6,14 to 16 July,2027,City 6,Country 6,Type of event 3,Keyword 7; Keyword 2,Type of participation 3,1 June 2027,https://example.com/conference-6,2027-07-16
-Conference 7,3 to 5 November,2027,City 7,Country 7,Type of event 1,Keyword 10; Keyword 1; Keyword 5,Type of participation 1,20 September 2027,https://example.com/conference-7,2027-11-05
-Conference 8,22 to 25 February,2027,City 8,Country 8,Type of event 2,Keyword 4; Keyword 8,Type of participation 2,10 January 2027,https://example.com/conference-8,2027-02-25
-Conference 9,7 to 9 April,2027,City 9,Country 9,Type of event 3,Keyword 9; Keyword 3; Keyword 6,Type of participation 3,1 March 2027,https://example.com/conference-9,2027-04-09
-Conference 10,18 to 20 October,2027,City 10,Country 10,Type of event 1,Keyword 2; Keyword 10,Type of participation 1,5 September 2027,https://example.com/conference-10,2027-10-20
-Conference 11,15 to 17 March,2026,City 11,Country 11,Type of event 2,Keyword 1; Keyword 4; Keyword 7,Type of participation 2,1 February 2026,https://example.com/conference-11,2026-03-17
-Conference 12,9 to 11 June,2026,City 12,Country 12,Type of event 3,Keyword 5; Keyword 8,Type of participation 3,1 May 2026,https://example.com/conference-12,2026-06-11
-Conference 13,21 to 24 September,2026,City 13,Country 13,Type of event 1,Keyword 3; Keyword 6; Keyword 9,Type of participation 1,10 August 2026,https://example.com/conference-13,2026-09-24
-Conference 14,30 November to 2 December,2026,City 14,Country 14,Type of event 2,Keyword 7; Keyword 2,Type of participation 2,20 October 2026,https://example.com/conference-14,2026-12-02
-Conference 15,10 to 12 December,2026,City 15,Country 15,Type of event 3,Keyword 1; Keyword 10; Keyword 4,Type of participation 3,1 November 2026,https://example.com/conference-15,2026-12-12
-Conference 16,28 February to 2 March,2027,City 16,Country 16,Type of event 1,Keyword 6; Keyword 5,Type of participation 1,15 January 2027,https://example.com/conference-16,2027-03-02
-Conference 17,5 to 7 August,2027,City 17,Country 17,Type of event 2,Keyword 8; Keyword 1; Keyword 3,Type of participation 2,1 July 2027,https://example.com/conference-17,2027-08-07
-Conference 18,1 to 3 October,2027,City 18,Country 18,Type of event 3,Keyword 4; Keyword 9,Type of participation 3,10 September 2027,https://example.com/conference-18,2027-10-03
-Conference 19,25 to 27 January,2027,City 19,Country 19,Type of event 1,Keyword 2; Keyword 7; Keyword 10,Type of participation 1,15 December 2026,https://example.com/conference-19,2027-01-27
+Conference 1,5 to 8 March,2027,City 1,Country 1,Type of event 1,Keyword 1; Keyword 6; Keyword 2,Type of participation 1,1 February 2027,https://www.google.com,2027-03-08
+Conference 2,12 to 15 January,2027,City 2,Country 2,Type of event 2,Keyword 3; Keyword 4,Type of participation 2,15 November 2026,https://www.google.com,2027-01-15
+Conference 3,20 May to 23 May,2027,City 3,Country 3,Type of event 3,Keyword 2; Keyword 5; Keyword 7,Type of participation 3,10 April 2027,https://www.google.com,2027-05-23
+Conference 4,2 to 4 September,2027,City 4,Country 4,Type of event 1,Keyword 1; Keyword 8,Type of participation 1,1 August 2027,https://www.google.com,2027-09-04
+Conference 5,10 to 12 June,2027,City 5,Country 5,Type of event 2,Keyword 6; Keyword 9; Keyword 3,Type of participation 2,5 May 2027,https://www.google.com,2027-06-12
+Conference 6,14 to 16 July,2027,City 6,Country 6,Type of event 3,Keyword 7; Keyword 2,Type of participation 3,1 June 2027,https://www.google.com,2027-07-16
+Conference 7,3 to 5 November,2027,City 7,Country 7,Type of event 1,Keyword 10; Keyword 1; Keyword 5,Type of participation 1,20 September 2027,https://www.google.com,2027-11-05
+Conference 8,22 to 25 February,2027,City 8,Country 8,Type of event 2,Keyword 4; Keyword 8,Type of participation 2,10 January 2027,https://www.google.com,2027-02-25
+Conference 9,7 to 9 April,2027,City 9,Country 9,Type of event 3,Keyword 9; Keyword 3; Keyword 6,Type of participation 3,1 March 2027,https://www.google.com,2027-04-09
+Conference 10,18 to 20 October,2027,City 10,Country 10,Type of event 1,Keyword 2; Keyword 10,Type of participation 1,5 September 2027,https://www.google.com,2027-10-20
+Conference 11,15 to 17 March,2026,City 11,Country 11,Type of event 2,Keyword 1; Keyword 4; Keyword 7,Type of participation 2,1 February 2026,https://www.google.com,2026-03-17
+Conference 12,9 to 11 June,2026,City 12,Country 12,Type of event 3,Keyword 5; Keyword 8,Type of participation 3,1 May 2026,https://www.google.com,2026-06-11
+Conference 13,21 to 24 September,2026,City 13,Country 13,Type of event 1,Keyword 3; Keyword 6; Keyword 9,Type of participation 1,10 August 2026,https://www.google.com,2026-09-24
+Conference 14,30 November to 2 December,2026,City 14,Country 14,Type of event 2,Keyword 7; Keyword 2,Type of participation 2,20 October 2026,https://www.google.com,2026-12-02
+Conference 15,10 to 12 December,2026,City 15,Country 15,Type of event 3,Keyword 1; Keyword 10; Keyword 4,Type of participation 3,1 November 2026,https://www.google.com,2026-12-12
+Conference 16,28 February to 2 March,2027,City 16,Country 16,Type of event 1,Keyword 6; Keyword 5,Type of participation 1,15 January 2027,https://www.google.com,2027-03-02
+Conference 17,5 to 7 August,2027,City 17,Country 17,Type of event 2,Keyword 8; Keyword 1; Keyword 3,Type of participation 2,1 July 2027,https://www.google.com,2027-08-07
+Conference 18,1 to 3 October,2027,City 18,Country 18,Type of event 3,Keyword 4; Keyword 9,Type of participation 3,10 September 2027,https://www.google.com,2027-10-03
+Conference 19,25 to 27 January,2027,City 19,Country 19,Type of event 1,Keyword 2; Keyword 7; Keyword 10,Type of participation 1,15 December 2026,https://www.google.com,2027-01-27
 Conference 20,17 to 19 December,2026,City 20,Country 20,Type of event 2,Keyword 5; Keyword 3; Keyword 8,Type of participation 2,1 November 2026,,2026-12-19

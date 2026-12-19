@@ -73,9 +73,12 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 function loadData() {
-  fetch(CSV_URL)
+  // Time-stamp added to bypass any cached version of the CSV
+  fetch(CSV_URL + '?t=' + Date.now())
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
     .then(function (text) {
+      // Remove the BOM that Excel adds at the start of UTF-8 CSV files
+      text = text.replace(/^\uFEFF/, '');
       const rows = parseCSV(text);
       if (rows.length < 2) throw new Error('the CSV file appears to be empty');
       header = rows[0].map(function (h) { return h.trim(); });
@@ -170,7 +173,7 @@ function renderTable() {
         // The hidden Link column turns the conference name into a hyperlink
         const a = document.createElement('a');
         a.href = e['Link'];
-        a.target = '_blank';
+        a.target = '_blank';   // opens in a new tab
         a.rel = 'noopener';
         a.textContent = e['Name'] || 'Link';
         td.appendChild(a);
