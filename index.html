@@ -5,38 +5,197 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conference and Events Tracker</title>
 <style>
-  body { font-family: Arial, Helvetica, sans-serif; margin: 16px; color: #222; }
-  h1 { font-size: 1.4em; margin-bottom: 8px; }
-  #status { color: #a00000; }
-  #count { margin: 8px 0; color: #555; font-size: 0.9em; }
-  #clear-filters { padding: 4px 10px; cursor: pointer; }
-  .table-wrap { overflow-x: auto; }
+  :root {
+    --eu-blue: #003399;
+    --eu-blue-dark: #00266e;
+    --eu-red: #a2001d;
+    --grey-bg: #f4f6f9;
+    --grey-border: #d7dde5;
+    --grey-text: #5a6472;
+    --chip-bg: #e9effb;
+    --chip-border: #b9c9ea;
+    --chip-text: #1c3f94;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    margin: 0;
+    background: var(--grey-bg);
+    color: #222;
+    font-size: 15px;
+  }
+
+  /* ---------- Banner ---------- */
+  .banner {
+    background: linear-gradient(135deg, var(--eu-blue-dark), var(--eu-blue));
+    color: #fff;
+    padding: 28px 32px 22px;
+  }
+  .banner h1 {
+    margin: 0 0 4px;
+    font-size: 1.5em;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .banner .subtitle {
+    color: #c9d6f2;
+    font-size: 0.95em;
+    margin: 0;
+  }
+  .banner .accent {
+    height: 4px;
+    width: 120px;
+    background: var(--eu-red);
+    border-radius: 2px;
+    margin-top: 14px;
+  }
+
+  /* ---------- Layout ---------- */
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px 24px 40px;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  #count { color: var(--grey-text); font-size: 0.92em; margin: 0; }
+  #status { color: var(--eu-red); font-weight: 600; margin: 0; }
+
+  #clear-filters {
+    background: #fff;
+    color: var(--eu-blue);
+    border: 1px solid var(--eu-blue);
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  #clear-filters:hover { background: var(--eu-blue); color: #fff; }
+
+  /* ---------- Table ---------- */
+  .table-wrap {
+    overflow-x: auto;
+    background: #fff;
+    border: 1px solid var(--grey-border);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(20, 40, 90, 0.08);
+  }
   table { border-collapse: collapse; min-width: 100%; }
-  th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left;
-           vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
-  th { background: #eef2f7; position: sticky; top: 0; }
-  td.no-wrap, th.no-wrap { white-space: nowrap; overflow-wrap: normal; }
-  .col-label { display: block; font-weight: bold; }
-  .filter-arrow { background: none; border: 1px solid #99a; border-radius: 3px;
-                  cursor: pointer; font-size: 0.75em; padding: 1px 4px; margin-top: 2px; }
-  .filter-arrow:hover { background: #dde; }
-  .filter-dropdown { position: fixed; z-index: 1000; background: #fff; border: 1px solid #888;
-                     box-shadow: 0 2px 8px rgba(0,0,0,0.25); padding: 8px;
-                     max-height: 320px; overflow-y: auto; min-width: 180px; }
-  .dd-title { font-weight: bold; margin-bottom: 6px; }
-  .dd-select-all { display: block; margin-bottom: 6px; font-size: 0.9em; color: #555; }
-  .dd-list label { display: block; padding: 2px 0; cursor: pointer; white-space: nowrap; }
+  th, td {
+    border-bottom: 1px solid #e8ecf2;
+    padding: 10px 14px;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;          /* columns keep their natural width */
+    overflow-wrap: normal;
+  }
+  th {
+    background: #f0f4fa;
+    color: var(--eu-blue-dark);
+    position: sticky;
+    top: 0;
+    font-weight: 600;
+    border-bottom: 2px solid var(--eu-blue);
+  }
+  tbody tr:hover { background: #f5f8fd; }
+  td.wrap, th.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 140px; }
+
+  td a {
+    color: var(--eu-blue);
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1px dotted var(--eu-blue);
+  }
+  td a:hover { color: var(--eu-red); border-bottom-color: var(--eu-red); }
+
+  /* ---------- Topic chips ---------- */
+  .chip {
+    display: inline-block;
+    background: var(--chip-bg);
+    border: 1px solid var(--chip-border);
+    color: var(--chip-text);
+    border-radius: 12px;
+    padding: 2px 10px;
+    margin: 2px 3px 2px 0;
+    font-size: 0.85em;
+    line-height: 1.5;
+  }
+
+  /* ---------- Filter dropdown ---------- */
+  .col-label { display: block; }
+  .filter-arrow {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.7em;
+    padding: 2px 6px;
+    margin-top: 3px;
+    color: var(--eu-blue);
+  }
+  .filter-arrow:hover {
+    background: var(--eu-blue);
+    color: #fff;
+    border-color: var(--eu-blue);
+  }
+  .filter-dropdown {
+    position: fixed;
+    z-index: 1000;
+    background: #fff;
+    border: 1px solid var(--grey-border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(20, 40, 90, 0.18);
+    padding: 10px 12px;
+    max-height: 320px;
+    overflow-y: auto;
+    min-width: 190px;
+  }
+  .dd-title {
+    font-weight: 600;
+    color: var(--eu-blue-dark);
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--grey-border);
+    padding-bottom: 6px;
+  }
+  .dd-select-all { display: block; margin-bottom: 6px; font-size: 0.88em; color: var(--grey-text); }
+  .dd-list label {
+    display: block;
+    padding: 3px 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    border-radius: 4px;
+  }
+  .dd-list label:hover { background: var(--grey-bg); }
+  input[type="checkbox"] { accent-color: var(--eu-blue); }
 </style>
 </head>
 <body>
 
-<h1>Conference and Events Tracker</h1>
-<p id="status">Loading events…</p>
-<button id="clear-filters" type="button">Clear all filters</button>
-<p id="count"></p>
+<div class="banner">
+  <h1>Conference and Events Tracker</h1>
+  <p class="subtitle">Transport and Mobility &mdash; Upcoming conferences and events</p>
+  <div class="accent"></div>
+</div>
 
-<div class="table-wrap">
-  <table id="events-table"></table>
+<div class="container">
+  <div class="toolbar">
+    <button id="clear-filters" type="button">Clear all filters</button>
+    <p id="status">Loading events…</p>
+    <p id="count"></p>
+  </div>
+
+  <div class="table-wrap">
+    <table id="events-table"></table>
+  </div>
 </div>
 
 <script>
@@ -55,8 +214,8 @@ const MULTI_VALUE_COLUMNS = ['Topics'];
 const FILTERABLE_COLUMNS = ['Name', 'Year', 'Country',
   'Type of event', 'Topics', 'Type of participation'];
 
-// Columns displayed on a single line (no text wrapping)
-const NO_WRAP_COLUMNS = ['Year'];
+// Columns where text wrapping is allowed (all others stay on one line)
+const WRAP_COLUMNS = ['Name', 'Topics'];
 
 let header = [];
 let activeEvents = [];
@@ -140,7 +299,7 @@ function renderTable() {
   header.forEach(function (col) {
     if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
     const th = document.createElement('th');
-    if (NO_WRAP_COLUMNS.indexOf(col) !== -1) th.classList.add('no-wrap');
+    if (WRAP_COLUMNS.indexOf(col) !== -1) th.classList.add('wrap');
     const label = document.createElement('span');
     label.className = 'col-label';
     label.textContent = col;
@@ -168,7 +327,8 @@ function renderTable() {
     header.forEach(function (col) {
       if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
       const td = document.createElement('td');
-      if (NO_WRAP_COLUMNS.indexOf(col) !== -1) td.classList.add('no-wrap');
+      if (WRAP_COLUMNS.indexOf(col) !== -1) td.classList.add('wrap');
+
       if (col === 'Name' && e['Link']) {
         // The hidden Link column turns the conference name into a hyperlink
         const a = document.createElement('a');
@@ -177,6 +337,14 @@ function renderTable() {
         a.rel = 'noopener';
         a.textContent = e['Name'] || 'Link';
         td.appendChild(a);
+      } else if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
+        // Topics rendered as individual chips instead of semicolon-separated text
+        cellValues(e, col).forEach(function (kw) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = kw;
+          td.appendChild(chip);
+        });
       } else {
         td.textContent = e[col] || '';
       }
