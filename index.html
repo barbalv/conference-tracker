@@ -15,6 +15,7 @@
   th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left;
            vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
   th { background: #eef2f7; position: sticky; top: 0; }
+  td.no-wrap, th.no-wrap { white-space: nowrap; overflow-wrap: normal; }
   .col-label { display: block; font-weight: bold; }
   .filter-arrow { background: none; border: 1px solid #99a; border-radius: 3px;
                   cursor: pointer; font-size: 0.75em; padding: 1px 4px; margin-top: 2px; }
@@ -44,12 +45,18 @@
 // Location of the data file
 const CSV_URL = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
 
+// Hidden helper columns (used internally, never displayed)
+const HIDDEN_COLUMNS = ['Link', 'End date'];
+
 // Columns whose cells may contain several values separated by "; "
 const MULTI_VALUE_COLUMNS = ['Topics'];
 
 // Columns with a dropdown filter
-const FILTERABLE_COLUMNS = ['Name', 'Year', 'Region', 'Country',
-  'Organising institution', 'Type of event', 'Topics', 'Type of participation'];
+const FILTERABLE_COLUMNS = ['Name', 'Year', 'Country',
+  'Type of event', 'Topics', 'Type of participation'];
+
+// Columns displayed on a single line (no text wrapping)
+const NO_WRAP_COLUMNS = ['Year'];
 
 let header = [];
 let activeEvents = [];
@@ -128,8 +135,9 @@ function renderTable() {
   const thead = document.createElement('thead');
   const trh = document.createElement('tr');
   header.forEach(function (col) {
-    if (col === 'End date') return; // hidden helper column
+    if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
     const th = document.createElement('th');
+    if (NO_WRAP_COLUMNS.indexOf(col) !== -1) th.classList.add('no-wrap');
     const label = document.createElement('span');
     label.className = 'col-label';
     label.textContent = col;
@@ -155,14 +163,16 @@ function renderTable() {
   visible.forEach(function (e) {
     const tr = document.createElement('tr');
     header.forEach(function (col) {
-      if (col === 'End date') return;
+      if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
       const td = document.createElement('td');
-      if (col === 'Link' && e[col]) {
+      if (NO_WRAP_COLUMNS.indexOf(col) !== -1) td.classList.add('no-wrap');
+      if (col === 'Name' && e['Link']) {
+        // The hidden Link column turns the conference name into a hyperlink
         const a = document.createElement('a');
-        a.href = e[col];
+        a.href = e['Link'];
         a.target = '_blank';
         a.rel = 'noopener';
-        a.textContent = 'Link';
+        a.textContent = e['Name'] || 'Link';
         td.appendChild(a);
       } else {
         td.textContent = e[col] || '';
