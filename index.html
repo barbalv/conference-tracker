@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conference and Events Tracker</title>
+<title>Conference tracker</title>
 <style>
   :root {
     --eu-blue: #003399;
@@ -54,9 +54,9 @@
 
   /* ---------- Layout ---------- */
   .container {
-    max-width: 1400px;
+    max-width: 1520px;
     margin: 0 auto;
-    padding: 20px 24px 40px;
+    padding: 20px 16px 40px;
   }
 
   .toolbar {
@@ -109,6 +109,10 @@
   tbody tr:hover { background: #f5f8fd; }
   td.wrap, th.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 140px; }
 
+  /* Column-specific alignment */
+  th.align-right, td.align-right { text-align: right; }
+  th.align-center, td.align-center { text-align: center; }
+
   td a {
     color: var(--eu-blue);
     font-weight: 600;
@@ -116,6 +120,9 @@
     border-bottom: 1px dotted var(--eu-blue);
   }
   td a:hover { color: var(--eu-red); border-bottom-color: var(--eu-red); }
+
+  /* Urgent submission deadline (within one week or passed) */
+  td.urgent { color: var(--eu-red); font-weight: 700; }
 
   /* ---------- Topic chips ---------- */
   .chip {
@@ -137,8 +144,8 @@
     border: 1px solid transparent;
     border-radius: 4px;
     cursor: pointer;
-    font-size: 0.7em;
-    padding: 2px 6px;
+    font-size: 0.85em;
+    padding: 2px 7px;
     margin-top: 3px;
     color: var(--eu-blue);
   }
@@ -181,7 +188,7 @@
 <body>
 
 <div class="banner">
-  <h1>Conference and Events Tracker</h1>
+  <h1>Conference tracker</h1>
   <p class="subtitle">Transport and Mobility &mdash; Upcoming conferences and events</p>
   <div class="accent"></div>
 </div>
@@ -212,10 +219,14 @@ const MULTI_VALUE_COLUMNS = ['Topics'];
 
 // Columns with a dropdown filter
 const FILTERABLE_COLUMNS = ['Name', 'Year', 'Country',
-  'Type of event', 'Topics', 'Type of participation'];
+  'Type of event', 'Topics', 'Contribution type'];
 
 // Columns where text wrapping is allowed (all others stay on one line)
-const WRAP_COLUMNS = ['Name', 'Topics'];
+const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
+
+// Columns whose entries are aligned on the right / centre
+const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission', 'City', 'Country'];
+const CENTER_ALIGN_COLUMNS = ['Year'];
 
 let header = [];
 let activeEvents = [];
@@ -273,6 +284,28 @@ function isActive(e) {
   return end >= today;
 }
 
+// Parse a deadline written as "Day Month Year" (e.g. "15 December 2026").
+// Returns a Date, or null if the text cannot be recognised.
+function parseDeadline(text) {
+  const months = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
+                   july: 6, august: 7, september: 8, october: 9, november: 10, december: 11 };
+  const m = String(text).trim().match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+  if (m && months[m[2].toLowerCase()] !== undefined) {
+    return new Date(Number(m[3]), months[m[2].toLowerCase()], Number(m[1]));
+  }
+  return null;
+}
+
+// True if the deadline is within one week from today (or already passed)
+function isUrgentDeadline(e) {
+  const d = parseDeadline(e['Deadline submission']);
+  if (!d) return false;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const limit = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+  return d <= limit;
+}
+
 // Values of a cell for filtering purposes (split on ";" for multi-value columns)
 function cellValues(e, col) {
   const v = e[col] || '';
@@ -300,6 +333,8 @@ function renderTable() {
     if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
     const th = document.createElement('th');
     if (WRAP_COLUMNS.indexOf(col) !== -1) th.classList.add('wrap');
+    if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) th.classList.add('align-right');
+    if (CENTER_ALIGN_COLUMNS.indexOf(col) !== -1) th.classList.add('align-center');
     const label = document.createElement('span');
     label.className = 'col-label';
     label.textContent = col;
@@ -328,6 +363,8 @@ function renderTable() {
       if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
       const td = document.createElement('td');
       if (WRAP_COLUMNS.indexOf(col) !== -1) td.classList.add('wrap');
+      if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-right');
+      if (CENTER_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-center');
 
       if (col === 'Name' && e['Link']) {
         // The hidden Link column turns the conference name into a hyperlink
@@ -345,6 +382,10 @@ function renderTable() {
           chip.textContent = kw;
           td.appendChild(chip);
         });
+      } else if (col === 'Deadline submission' && isUrgentDeadline(e)) {
+        // Deadline within one week (or passed): bold red, on this cell only
+        td.classList.add('urgent');
+        td.textContent = e[col] || '';
       } else {
         td.textContent = e[col] || '';
       }
