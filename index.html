@@ -392,7 +392,6 @@ function displayColumns() {
 
 // Parse a date written as "YYYY-MM-DD". Returns a Date, or null if the
 // text is not in the expected format or is not a real calendar date.
-// Used for Start date, End date AND Deadline submission.
 function parseISODate(text) {
   const m = String(text || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return null;
@@ -401,12 +400,6 @@ function parseISODate(text) {
   // Rejects dates such as 2026-02-31 (rolled over to March by Date)
   if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
   return date;
-}
-
-// Renders a Date as "DD Month YYYY" (e.g. "09 April 2027")
-function formatISODate(date) {
-  const dd = ('0' + date.getDate()).slice(-2);
-  return dd + ' ' + MONTH_NAMES[date.getMonth()] + ' ' + date.getFullYear();
 }
 
 // An event is active if its End date (YYYY-MM-DD) is today or later.
@@ -473,21 +466,33 @@ function overlappingEventNames(e) {
     });
 }
 
+// Parse a deadline written as "Day Month Year" (e.g. "15 December 2026").
+// Returns a Date, or null if the text cannot be recognised.
+function parseDeadline(text) {
+  const months = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
+                   july: 6, august: 7, september: 8, october: 9, november: 10, december: 11 };
+  const m = String(text).trim().match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+  if (m && months[m[2].toLowerCase()] !== undefined) {
+    return new Date(Number(m[3]), months[m[2].toLowerCase()], Number(m[1]));
+  }
+  return null;
+}
+
 function todayDate() {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-// True if the deadline (YYYY-MM-DD) has already passed
+// True if the deadline date has already passed
 function isPassedDeadline(e) {
-  const d = parseISODate(e['Deadline submission']);
+  const d = parseDeadline(e['Deadline submission']);
   if (!d) return false;
   return d < todayDate();
 }
 
 // True if the deadline is within the urgent window from today (not passed)
 function isUrgentDeadline(e) {
-  const d = parseISODate(e['Deadline submission']);
+  const d = parseDeadline(e['Deadline submission']);
   if (!d) return false;
   const limit = new Date(todayDate().getTime() + URGENT_DEADLINE_DAYS * 24 * 60 * 60 * 1000);
   return d >= todayDate() && d <= limit;
@@ -496,7 +501,7 @@ function isUrgentDeadline(e) {
 // True if the Deadline submission cell is not a recognisable date
 // (e.g. "To be announced", "TBA") — treated as "not announced yet"
 function isUndefinedDeadline(e) {
-  return parseISODate(e['Deadline submission']) === null &&
+  return parseDeadline(e['Deadline submission']) === null &&
          (e['Deadline submission'] || '') !== '';
 }
 
@@ -546,8 +551,8 @@ function applySorting(events) {
     // then the ones without a date (Closed, To be announced, empty),
     // which keep the default chronological order.
     sorted.sort(function (a, b) {
-      const da = parseISODate(a['Deadline submission']);
-      const db = parseISODate(b['Deadline submission']);
+      const da = parseDeadline(a['Deadline submission']);
+      const db = parseDeadline(b['Deadline submission']);
       if (da && db) return dir * (da - db);
       if (da) return -1;
       if (db) return 1;
@@ -694,18 +699,13 @@ function renderTable() {
         td.classList.add('deadline-tbd');
         td.textContent = 'Closed';
       } else if (col === 'Deadline submission' && isUrgentDeadline(e)) {
-        // Deadline within the urgent window: bold red,
-        // rendered as "DD Month YYYY" from the YYYY-MM-DD entry
+        // Deadline within the urgent window: bold red
         td.classList.add('urgent');
-        td.textContent = formatISODate(parseISODate(e[col]));
+        td.textContent = e[col] || '';
       } else if (col === 'Deadline submission' && isUndefinedDeadline(e)) {
         // Submission phase not announced: grey italic as typed
         td.classList.add('deadline-tbd');
         td.textContent = e[col] || '';
-      } else if (col === 'Deadline submission' && parseISODate(e[col])) {
-        // Normal future deadline beyond the urgent window:
-        // rendered as "DD Month YYYY" from the YYYY-MM-DD entry
-        td.textContent = formatISODate(parseISODate(e[col]));
       } else {
         td.textContent = e[col] || '';
       }
