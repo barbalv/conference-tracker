@@ -582,14 +582,14 @@ function renderTable() {
         } else if (e['Name']) {
           td.appendChild(document.createTextNode(e['Name']));
         }
+		// Blue info bubble when the Information column has a message
+        if (e[INFO_COLUMN]) {
+          td.appendChild(createBubble(e[INFO_COLUMN], 'info'));
+        }
         // Red warning bubble when the event overlaps another active event
         const overlaps = overlappingEventNames(e);
         if (overlaps.length > 0) {
           td.appendChild(createBubble('This event overlaps with: ' + overlaps.join(', '), 'warning'));
-        }
-        // Blue info bubble when the Information column has a message
-        if (e[INFO_COLUMN]) {
-          td.appendChild(createBubble(e[INFO_COLUMN], 'info'));
         }
       } else if (col === 'Dates') {
         // Generated from the hidden Start date / End date columns
