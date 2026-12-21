@@ -292,10 +292,10 @@ const MULTI_VALUE_COLUMNS = ['Topics'];
 
 // Columns with a dropdown filter
 const FILTERABLE_COLUMNS = ['Name', 'Year', 'Country',
-  'Topics', 'Contribution type'];
+  'Topics', 'Contribution type', 'Deadline submission'];
 
 // Columns that can be sorted by clicking the arrow in the header
-const SORTABLE_COLUMNS = ['Name', 'Dates', 'Deadline submission'];
+const SORTABLE_COLUMNS = ['Name', 'Dates'];
 
 // Columns where text wrapping is allowed (all others stay on one line)
 const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
@@ -322,18 +322,17 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
 
 let header = [];
 let activeEvents = [];
-const filters = new Map(); // column name -> Set of selected values
+const filters = new Map(); // column name -> Set of SELECTED (kept) values
 
-// Sorting state. col === null means the default chronological order
-// (by hidden End date, ascending).
-let sortState = { col: null, dir: 'asc' };
+// Sorting state. The default order is Dates, ascending (chronological).
+let sortState = { col: 'Dates', dir: 'asc' };
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('clear-filters').addEventListener('click', function () {
     filters.clear();
-    sortState = { col: null, dir: 'asc' };   // also restores the default order
+    sortState = { col: 'Dates', dir: 'asc' };   // also restores the default order
     renderTable();
   });
   document.addEventListener('click', closeDropdown);
@@ -392,6 +391,7 @@ function displayColumns() {
 
 // Parse a date written as "YYYY-MM-DD". Returns a Date, or null if the
 // text is not in the expected format or is not a real calendar date.
+// Used for Start date, End date AND Deadline submission.
 function parseISODate(text) {
   const m = String(text || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return null;
@@ -400,6 +400,12 @@ function parseISODate(text) {
   // Rejects dates such as 2026-02-31 (rolled over to March by Date)
   if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
   return date;
+}
+
+// Renders a Date as "DD Month YYYY" (e.g. "09 April 2027")
+function formatISODate(date) {
+  const dd = ('0' + date.getDate()).slice(-2);
+  return dd + ' ' + MONTH_NAMES[date.getMonth()] + ' ' + date.getFullYear();
 }
 
 // An event is active if its End date (YYYY-MM-DD) is today or later.
@@ -466,48 +472,43 @@ function overlappingEventNames(e) {
     });
 }
 
-// Parse a deadline written as "Day Month Year" (e.g. "15 December 2026").
-// Returns a Date, or null if the text cannot be recognised.
-function parseDeadline(text) {
-  const months = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
-                   july: 6, august: 7, september: 8, october: 9, november: 10, december: 11 };
-  const m = String(text).trim().match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
-  if (m && months[m[2].toLowerCase()] !== undefined) {
-    return new Date(Number(m[3]), months[m[2].toLowerCase()], Number(m[1]));
-  }
-  return null;
-}
-
 function todayDate() {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-// True if the deadline date has already passed
+// True if the deadline (YYYY-MM-DD) has already passed
 function isPassedDeadline(e) {
-  const d = parseDeadline(e['Deadline submission']);
+  const d = parseISODate(e['Deadline submission']);
   if (!d) return false;
   return d < todayDate();
 }
 
 // True if the deadline is within the urgent window from today (not passed)
 function isUrgentDeadline(e) {
-  const d = parseDeadline(e['Deadline submission']);
+  const d = parseISODate(e['Deadline submission']);
   if (!d) return false;
   const limit = new Date(todayDate().getTime() + URGENT_DEADLINE_DAYS * 24 * 60 * 60 * 1000);
   return d >= todayDate() && d <= limit;
 }
 
-// True if the Deadline submission cell is not a recognisable date
-// (e.g. "To be announced", "TBA") — treated as "not announced yet"
-function isUndefinedDeadline(e) {
-  return parseDeadline(e['Deadline submission']) === null &&
-         (e['Deadline submission'] || '') !== '';
+// The value of a cell as it is DISPLAYED, used for both the table and
+// the filter options. For Deadline submission, a date entry is rendered
+// as "DD Month YYYY"; free text (To be announced, etc.) stays as typed.
+function displayValue(e, col) {
+  if (col === 'Dates') {
+    return buildDatesDisplay(e);
+  }
+  if (col === 'Deadline submission') {
+    const d = parseISODate(e[col]);
+    return d ? formatISODate(d) : (e[col] || '');
+  }
+  return e[col] || '';
 }
 
 // Values of a cell for filtering purposes (split on ";" for multi-value columns)
 function cellValues(e, col) {
-  const v = e[col] || '';
+  const v = displayValue(e, col);
   if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
     return v.split(';').map(function (s) { return s.trim(); })
             .filter(function (s) { return s !== ''; });
@@ -515,9 +516,11 @@ function cellValues(e, col) {
   return v === '' ? [] : [v];
 }
 
+// A filter is active once the user has modified the selection. Events
+// are kept only if at least one of their values is selected.
 function matchesFilters(e) {
   for (const [col, selected] of filters) {
-    if (!selected || selected.size === 0) continue;
+    if (!selected) continue;
     const vals = cellValues(e, col);
     if (!vals.some(function (v) { return selected.has(v); })) return false;
   }
@@ -527,9 +530,12 @@ function matchesFilters(e) {
 // ---------- Sorting ----------
 
 // Sorts the given (already filtered) events according to sortState.
-// A null sortState.col leaves the default chronological order untouched.
+// The default (Dates ascending / chronological) needs no explicit sort,
+// as activeEvents is already ordered chronologically on load.
 function applySorting(events) {
-  if (!sortState.col) return events;
+  if (!sortState.col || (sortState.col === 'Dates' && sortState.dir === 'asc')) {
+    return events;
+  }
   const dir = (sortState.dir === 'desc' ? -1 : 1);
   const sorted = events.slice();   // do not mutate the source array
 
@@ -545,19 +551,6 @@ function applySorting(events) {
       if (!rb) return -1;
       return dir * (ra.start - rb.start);
     });
-
-  } else if (sortState.col === 'Deadline submission') {
-    // Events with a real deadline date first (in the chosen direction),
-    // then the ones without a date (Closed, To be announced, empty),
-    // which keep the default chronological order.
-    sorted.sort(function (a, b) {
-      const da = parseDeadline(a['Deadline submission']);
-      const db = parseDeadline(b['Deadline submission']);
-      if (da && db) return dir * (da - db);
-      if (da) return -1;
-      if (db) return 1;
-      return 0;
-    });
   }
   return sorted;
 }
@@ -569,7 +562,7 @@ function cycleSort(col) {
   } else if (sortState.dir === 'asc') {
     sortState.dir = 'desc';
   } else {
-    sortState = { col: null, dir: 'asc' };   // back to the default order
+    sortState = { col: 'Dates', dir: 'asc' };   // back to the default order
   }
   renderTable();
 }
@@ -599,7 +592,8 @@ function createSortButton(col) {
   btn.type = 'button';
   btn.className = 'sort-arrow';
   let symbol = '\u21C5';   // ↕ unsorted
-  if (sortState.col === col) {
+  const isDefault = (col === 'Dates' && sortState.col === 'Dates' && sortState.dir === 'asc');
+  if (sortState.col === col && !isDefault) {
     symbol = (sortState.dir === 'asc' ? '\u2191' : '\u2193');   // ↑ / ↓
     btn.classList.add('active');
   }
@@ -693,19 +687,25 @@ function renderTable() {
         const text = buildDatesDisplay(e);
         if (text === 'Error') td.classList.add('date-error');
         td.textContent = text;
-      } else if (col === 'Deadline submission' && isPassedDeadline(e)) {
-        // Deadline date has passed: display "Closed" in grey italic
-        // (the actual date remains stored in the CSV)
-        td.classList.add('deadline-tbd');
-        td.textContent = 'Closed';
-      } else if (col === 'Deadline submission' && isUrgentDeadline(e)) {
-        // Deadline within the urgent window: bold red
-        td.classList.add('urgent');
-        td.textContent = e[col] || '';
-      } else if (col === 'Deadline submission' && isUndefinedDeadline(e)) {
-        // Submission phase not announced: grey italic as typed
-        td.classList.add('deadline-tbd');
-        td.textContent = e[col] || '';
+      } else if (col === 'Deadline submission') {
+        // Date entries rendered as "DD Month YYYY"; when the date has
+        // passed, "Closed" is displayed in grey italic (the actual date
+        // remains stored in the CSV). Free text stays as typed, grey italic.
+        if (isPassedDeadline(e)) {
+          td.classList.add('deadline-tbd');
+          td.textContent = 'Closed';
+        } else if (isUrgentDeadline(e)) {
+          td.classList.add('urgent');
+          td.textContent = displayValue(e, col);
+        } else {
+          const d = parseISODate(e[col]);
+          if (d) {
+            td.textContent = displayValue(e, col);
+          } else if ((e[col] || '') !== '') {
+            td.classList.add('deadline-tbd');
+            td.textContent = e[col];
+          }
+        }
       } else {
         td.textContent = e[col] || '';
       }
@@ -732,6 +732,9 @@ function buildOptions(col) {
 
 let openDropdown = null; // { col, panel }
 
+// Opening a dropdown: ALL options start selected (a filter only becomes
+// active when the user unchecks something). The selection is stored as
+// the set of values to KEEP.
 function toggleDropdown(col, btn) {
   if (openDropdown && openDropdown.col === col) { closeDropdown(); return; }
   closeDropdown();
@@ -745,16 +748,26 @@ function toggleDropdown(col, btn) {
   panel.appendChild(title);
 
   const options = buildOptions(col);
-  const selected = filters.get(col) || new Set();
+  // Initial selection: everything already selected, or all options
+  let selected = filters.has(col) ? new Set(filters.get(col)) : new Set(options);
 
   const selectAllWrap = document.createElement('label');
   selectAllWrap.className = 'dd-select-all';
   const selectAll = document.createElement('input');
   selectAll.type = 'checkbox';
-  selectAll.checked = selected.size === 0;
+  selectAll.checked = (selected.size === options.length);
   selectAllWrap.appendChild(selectAll);
   selectAllWrap.appendChild(document.createTextNode(' (Select all)'));
   panel.appendChild(selectAllWrap);
+
+  function commitSelection() {
+    if (selected.size === options.length) {
+      filters.delete(col);   // everything selected = no filtering
+    } else {
+      filters.set(col, new Set(selected));
+    }
+    renderTable();
+  }
 
   const list = document.createElement('div');
   list.className = 'dd-list';
@@ -765,11 +778,9 @@ function toggleDropdown(col, btn) {
     cb.value = opt;
     cb.checked = selected.has(opt);
     cb.addEventListener('change', function () {
-      const cur = filters.get(col) || new Set();
-      if (cb.checked) { cur.add(cb.value); } else { cur.delete(cb.value); }
-      if (cur.size === 0) { filters.delete(col); } else { filters.set(col, new Set(cur)); }
-      renderTable();
-      selectAll.checked = ((filters.get(col) || new Set()).size === 0);
+      if (cb.checked) { selected.add(cb.value); } else { selected.delete(cb.value); }
+      selectAll.checked = (selected.size === options.length);
+      commitSelection();
     });
     lab.appendChild(cb);
     lab.appendChild(document.createTextNode(' ' + opt));
@@ -779,14 +790,14 @@ function toggleDropdown(col, btn) {
 
   selectAll.addEventListener('change', function () {
     if (selectAll.checked) {
-      filters.delete(col);
+      selected = new Set(options);
     } else {
-      filters.set(col, new Set(options));
+      selected = new Set();
     }
-    renderTable();
     list.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
       cb.checked = selectAll.checked;
     });
+    commitSelection();
   });
 
   panel.addEventListener('click', function (ev) { ev.stopPropagation(); });
