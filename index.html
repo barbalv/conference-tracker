@@ -291,7 +291,7 @@ const FILTERABLE_COLUMNS = ['Name', 'Year', 'Country',
 const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
 
 // Columns whose entries are aligned on the right / centre
-const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission', 'City', 'Country'];
+const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission'];
 const CENTER_ALIGN_COLUMNS = ['Year'];
 
 // Number of days before a deadline at which it becomes urgent (bold red)
@@ -582,7 +582,7 @@ function renderTable() {
         } else if (e['Name']) {
           td.appendChild(document.createTextNode(e['Name']));
         }
-		// Blue info bubble when the Information column has a message
+        // Blue info bubble when the Information column has a message
         if (e[INFO_COLUMN]) {
           td.appendChild(createBubble(e[INFO_COLUMN], 'info'));
         }
@@ -591,6 +591,14 @@ function renderTable() {
         if (overlaps.length > 0) {
           td.appendChild(createBubble('This event overlaps with: ' + overlaps.join(', '), 'warning'));
         }
+      } else if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
+        // Topics rendered as individual chips instead of semicolon-separated text
+        cellValues(e, col).forEach(function (kw) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = kw;
+          td.appendChild(chip);
+        });
       } else if (col === 'Dates') {
         // Generated from the hidden Start date / End date columns
         const text = buildDatesDisplay(e);
