@@ -121,6 +121,9 @@
   }
   td a:hover { color: var(--eu-red); border-bottom-color: var(--eu-red); }
 
+  /* Invalid dates in the Dates column */
+  td.date-error { color: var(--eu-red); font-weight: 700; }
+
   /* Urgent submission deadline (within two weeks) */
   td.urgent { color: var(--eu-red); font-weight: 700; }
 
@@ -190,8 +193,8 @@
   .dd-list label:hover { background: var(--grey-bg); }
   input[type="checkbox"] { accent-color: var(--eu-blue); }
 
-  /* ---------- Info bubbles (header + per-row "Information") ---------- */
-  .info-bubble {
+  /* ---------- Info and warning bubbles ---------- */
+  .info-bubble, .warning-bubble {
     display: inline-block;
     margin-left: 5px;
     width: 15px;
@@ -201,13 +204,20 @@
     font-size: 0.72em;
     font-weight: 700;
     font-style: normal;
-    color: var(--eu-blue);
-    background: #fff;
-    border: 1.5px solid var(--eu-blue);
     border-radius: 50%;
     cursor: help;
     user-select: none;
     vertical-align: middle;
+  }
+  .info-bubble {
+    color: var(--eu-blue);
+    background: #fff;
+    border: 1.5px solid var(--eu-blue);
+  }
+  .warning-bubble {
+    color: #fff;
+    background: var(--eu-red);
+    border: 1.5px solid var(--eu-red);
   }
   /* Tooltip panels attached to the page body (fixed positioning),
      so they can never be hidden behind the sticky header or the table */
@@ -225,6 +235,9 @@
     border-radius: 6px;
     box-shadow: 0 4px 12px rgba(20, 40, 90, 0.3);
     pointer-events: none;   /* the tooltip never intercepts the mouse */
+  }
+  .header-tooltip.warning {
+    background: var(--eu-red);
   }
 </style>
 </head>
@@ -255,10 +268,15 @@
 const CSV_URL = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
 
 // Columns displayed on the page. ANY other column present in the CSV
-// (Link, End date, Attendees, Comments, Information, or any future
-// internal column) is treated as hidden automatically.
+// (Start date, End date, Link, Attendees, Information, Comments, or any
+// future internal column) is treated as hidden automatically.
 const VISIBLE_COLUMNS = ['Name', 'Dates', 'Year', 'City', 'Country',
   'Topics', 'Contribution type', 'Deadline submission'];
+
+// Hidden date columns used as inputs: the visible Dates column is
+// GENERATED from them ("DD to DD Month" or "DD Month to DD Month").
+const START_DATE_COLUMN = 'Start date';
+const END_DATE_COLUMN = 'End date';
 
 // Columns whose cells may contain several values separated by "; "
 const MULTI_VALUE_COLUMNS = ['Topics'];
@@ -274,7 +292,7 @@ const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
 const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission', 'City', 'Country'];
 const CENTER_ALIGN_COLUMNS = ['Year'];
 
-// Number of days ahead for a deadline to be considered urgent (bold red)
+// Number of days before a deadline at which it becomes urgent (bold red)
 const URGENT_DEADLINE_DAYS = 14;
 
 // Optional explanatory tooltips shown next to certain column headers
@@ -286,6 +304,9 @@ const HEADER_TOOLTIPS = {
 // this column, an info bubble appears next to the conference name and
 // shows the message on hover.
 const INFO_COLUMN = 'Information';
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
 
 let header = [];
 let activeEvents = [];
@@ -321,7 +342,7 @@ function loadData() {
         .filter(isActive);
       // Chronological order based on the hidden End date column
       activeEvents.sort(function (a, b) {
-        return String(a['End date']).localeCompare(String(b['End date']));
+        return String(a[END_DATE_COLUMN]).localeCompare(String(b[END_DATE_COLUMN]));
       });
       renderTable();
       document.getElementById('status').textContent = '';
@@ -339,15 +360,80 @@ function displayColumns() {
   });
 }
 
-// An event is active if its End date (YYYY-MM-DD) is today or later
+// Parse a date written as "YYYY-MM-DD". Returns a Date, or null if the
+// text is not in the expected format or is not a real calendar date.
+function parseISODate(text) {
+  const m = String(text || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const date = new Date(y, mo - 1, d);
+  // Rejects dates such as 2026-02-31 (rolled over to March by Date)
+  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
+  return date;
+}
+
+// An event is active if its End date (YYYY-MM-DD) is today or later.
+// Rows without a valid End date are kept visible.
 function isActive(e) {
-  const raw = e['End date'];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return true; // keep rows without a valid end date
-  const parts = raw.split('-').map(Number);
-  const end = new Date(parts[0], parts[1] - 1, parts[2]);
+  const end = parseISODate(e[END_DATE_COLUMN]);
+  if (!end) return true;
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return end >= today;
+}
+
+// Returns {start, end} as Dates, or null when the dates are missing,
+// malformed, or when the End date is before the Start date.
+function eventDateRange(e) {
+  const start = parseISODate(e[START_DATE_COLUMN]);
+  const end = parseISODate(e[END_DATE_COLUMN]);
+  if (!start || !end) return null;
+  if (end < start) return null;
+  return { start: start, end: end };
+}
+
+// Builds the visible Dates text from the hidden Start/End date columns:
+// "DD to DD Month" within the same month, "DD Month to DD Month" across
+// months. Returns "Error" for any invalid input.
+function buildDatesDisplay(e) {
+  const range = eventDateRange(e);
+  if (!range) return 'Error';
+  const dd = function (d) { return ('0' + d.getDate()).slice(-2); };
+  const s = range.start, en = range.end;
+  if (s.getMonth() === en.getMonth() && s.getFullYear() === en.getFullYear()) {
+    return dd(s) + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()];
+  }
+  return dd(s) + ' ' + MONTH_NAMES[s.getMonth()] + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()];
+}
+
+// Human-readable label of an event's dates, e.g. "24 to 25 March 2027"
+function datesLabel(e) {
+  const range = eventDateRange(e);
+  if (!range) return '';
+  const dd = function (d) { return ('0' + d.getDate()).slice(-2); };
+  const s = range.start, en = range.end;
+  const year = ' ' + en.getFullYear();
+  if (s.getMonth() === en.getMonth() && s.getFullYear() === en.getFullYear()) {
+    return dd(s) + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()] + year;
+  }
+  return dd(s) + ' ' + MONTH_NAMES[s.getMonth()] + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()] + year;
+}
+
+// True if the two events share at least one day (inclusive bounds)
+function eventsOverlap(e1, e2) {
+  const r1 = eventDateRange(e1), r2 = eventDateRange(e2);
+  if (!r1 || !r2) return false;
+  return r1.start <= r2.end && r2.start <= r1.end;
+}
+
+// Names of the other active events overlapping the given event
+function overlappingEventNames(e) {
+  return activeEvents
+    .filter(function (other) { return other !== e && eventsOverlap(e, other); })
+    .map(function (other) {
+      const label = datesLabel(other);
+      return other['Name'] + (label ? ' (' + label + ')' : '');
+    });
 }
 
 // Parse a deadline written as "Day Month Year" (e.g. "15 December 2026").
@@ -408,23 +494,23 @@ function matchesFilters(e) {
   return true;
 }
 
-// Creates an info bubble that shows "text" on hover / keyboard focus.
-// Used both for header tooltips and for the per-event Information bubble.
-function createInfoBubble(text) {
-  const info = document.createElement('span');
-  info.className = 'info-bubble';
-  info.textContent = 'i';
-  info.tabIndex = 0;   // also reachable with the keyboard
-  info.setAttribute('role', 'note');
-  info.addEventListener('mouseenter', function () {
-    showHeaderTooltip(text, info);
+// Creates a bubble (info "i" or warning "!") that shows "text" on hover
+// or keyboard focus. "type" is 'info' (blue) or 'warning' (red).
+function createBubble(text, type) {
+  const bubble = document.createElement('span');
+  bubble.className = (type === 'warning' ? 'warning-bubble' : 'info-bubble');
+  bubble.textContent = (type === 'warning' ? '!' : 'i');
+  bubble.tabIndex = 0;   // also reachable with the keyboard
+  bubble.setAttribute('role', 'note');
+  bubble.addEventListener('mouseenter', function () {
+    showBubbleTooltip(text, bubble, type);
   });
-  info.addEventListener('mouseleave', hideHeaderTooltip);
-  info.addEventListener('focus', function () {
-    showHeaderTooltip(text, info);
+  bubble.addEventListener('mouseleave', hideHeaderTooltip);
+  bubble.addEventListener('focus', function () {
+    showBubbleTooltip(text, bubble, type);
   });
-  info.addEventListener('blur', hideHeaderTooltip);
-  return info;
+  bubble.addEventListener('blur', hideHeaderTooltip);
+  return bubble;
 }
 
 function renderTable() {
@@ -443,7 +529,7 @@ function renderTable() {
     label.textContent = col;
     th.appendChild(label);
     if (HEADER_TOOLTIPS[col]) {
-      th.appendChild(createInfoBubble(HEADER_TOOLTIPS[col]));
+      th.appendChild(createBubble(HEADER_TOOLTIPS[col], 'info'));
     }
     if (FILTERABLE_COLUMNS.indexOf(col) !== -1) {
       const btn = document.createElement('button');
@@ -483,10 +569,20 @@ function renderTable() {
         } else if (e['Name']) {
           td.appendChild(document.createTextNode(e['Name']));
         }
-        // Per-event info bubble when the Information column has a message
-        if (e[INFO_COLUMN]) {
-          td.appendChild(createInfoBubble(e[INFO_COLUMN]));
+        // Red warning bubble when the event overlaps another active event
+        const overlaps = overlappingEventNames(e);
+        if (overlaps.length > 0) {
+          td.appendChild(createBubble('This event overlaps with: ' + overlaps.join(', '), 'warning'));
         }
+        // Blue info bubble when the Information column has a message
+        if (e[INFO_COLUMN]) {
+          td.appendChild(createBubble(e[INFO_COLUMN], 'info'));
+        }
+      } else if (col === 'Dates') {
+        // Generated from the hidden Start date / End date columns
+        const text = buildDatesDisplay(e);
+        if (text === 'Error') td.classList.add('date-error');
+        td.textContent = text;
       } else if (col === 'Deadline submission' && isPassedDeadline(e)) {
         // Deadline date has passed: display "Closed" in grey italic
         // (the actual date remains stored in the CSV)
@@ -602,10 +698,10 @@ function closeDropdown() {
 // otherwise clip a tooltip declared inside the table)
 let headerTooltip = null;
 
-function showHeaderTooltip(text, bubbleEl) {
+function showBubbleTooltip(text, bubbleEl, type) {
   hideHeaderTooltip();
   headerTooltip = document.createElement('div');
-  headerTooltip.className = 'header-tooltip';
+  headerTooltip.className = 'header-tooltip' + (type === 'warning' ? ' warning' : '');
   headerTooltip.textContent = text;
   document.body.appendChild(headerTooltip);
   positionHeaderTooltip(bubbleEl);
