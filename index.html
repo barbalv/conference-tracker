@@ -121,10 +121,10 @@
   }
   td a:hover { color: var(--eu-red); border-bottom-color: var(--eu-red); }
 
-  /* Urgent submission deadline (within one week or passed) */
+  /* Urgent submission deadline (within two weeks) */
   td.urgent { color: var(--eu-red); font-weight: 700; }
 
-  /* Deadline not yet announced (any non-date text) */
+  /* Deadline not announced, already closed, etc. */
   td.deadline-tbd {
     color: var(--grey-text);
     font-style: italic;
@@ -274,6 +274,9 @@ const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
 const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission', 'City', 'Country'];
 const CENTER_ALIGN_COLUMNS = ['Year'];
 
+// Number of days ahead for a deadline to be considered urgent (bold red)
+const URGENT_DEADLINE_DAYS = 14;
+
 // Optional explanatory tooltips shown next to certain column headers
 const HEADER_TOOLTIPS = {
   'Contribution type': 'Most of the events include a presentation. Unless this entry specifies Panel or Attendee, a presentation on top of the specified entry is very likely.'
@@ -359,18 +362,28 @@ function parseDeadline(text) {
   return null;
 }
 
-// True if the deadline is within one week from today (or already passed)
+function todayDate() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+// True if the deadline date has already passed
+function isPassedDeadline(e) {
+  const d = parseDeadline(e['Deadline submission']);
+  if (!d) return false;
+  return d < todayDate();
+}
+
+// True if the deadline is within the urgent window from today (not passed)
 function isUrgentDeadline(e) {
   const d = parseDeadline(e['Deadline submission']);
   if (!d) return false;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const limit = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
-  return d <= limit;
+  const limit = new Date(todayDate().getTime() + URGENT_DEADLINE_DAYS * 24 * 60 * 60 * 1000);
+  return d >= todayDate() && d <= limit;
 }
 
 // True if the Deadline submission cell is not a recognisable date
-// (e.g. "To be announced", "Closed", "TBA") — treated as "not announced yet"
+// (e.g. "To be announced", "TBA") — treated as "not announced yet"
 function isUndefinedDeadline(e) {
   return parseDeadline(e['Deadline submission']) === null &&
          (e['Deadline submission'] || '') !== '';
@@ -474,20 +487,17 @@ function renderTable() {
         if (e[INFO_COLUMN]) {
           td.appendChild(createInfoBubble(e[INFO_COLUMN]));
         }
-      } else if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
-        // Topics rendered as individual chips instead of semicolon-separated text
-        cellValues(e, col).forEach(function (kw) {
-          const chip = document.createElement('span');
-          chip.className = 'chip';
-          chip.textContent = kw;
-          td.appendChild(chip);
-        });
+      } else if (col === 'Deadline submission' && isPassedDeadline(e)) {
+        // Deadline date has passed: display "Closed" in grey italic
+        // (the actual date remains stored in the CSV)
+        td.classList.add('deadline-tbd');
+        td.textContent = 'Closed';
       } else if (col === 'Deadline submission' && isUrgentDeadline(e)) {
-        // Deadline within one week (or passed): bold red, on this cell only
+        // Deadline within the urgent window: bold red
         td.classList.add('urgent');
         td.textContent = e[col] || '';
       } else if (col === 'Deadline submission' && isUndefinedDeadline(e)) {
-        // Submission phase not announced / closed: grey italic
+        // Submission phase not announced: grey italic as typed
         td.classList.add('deadline-tbd');
         td.textContent = e[col] || '';
       } else {
