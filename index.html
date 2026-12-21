@@ -192,7 +192,6 @@
 
   /* ---------- Info tooltip on header ---------- */
   .info-bubble {
-    position: relative;
     display: inline-block;
     margin-left: 5px;
     width: 15px;
@@ -210,13 +209,12 @@
     user-select: none;
     vertical-align: middle;
   }
-  .info-bubble .tooltip-text {
-    display: none;
-    position: absolute;
-    bottom: 130%;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 260px;
+  /* Tooltip panel attached to the page body (fixed positioning),
+     so it can never be hidden behind the sticky header or the table */
+  .header-tooltip {
+    position: fixed;
+    z-index: 1200;
+    width: 280px;
     background: var(--eu-blue-dark);
     color: #fff;
     font-size: 0.85em;
@@ -226,7 +224,7 @@
     padding: 8px 10px;
     border-radius: 6px;
     box-shadow: 0 4px 12px rgba(20, 40, 90, 0.3);
-    z-index: 1100;
+    pointer-events: none;   /* the tooltip never intercepts the mouse */
   }
   .info-bubble:hover .tooltip-text { display: block; }
 </style>
@@ -401,10 +399,15 @@ function renderTable() {
       const info = document.createElement('span');
       info.className = 'info-bubble';
       info.textContent = 'i';
-      const tip = document.createElement('span');
-      tip.className = 'tooltip-text';
-      tip.textContent = HEADER_TOOLTIPS[col];
-      info.appendChild(tip);
+      info.tabIndex = 0;   // also reachable with the keyboard
+      info.addEventListener('mouseenter', function () {
+        showHeaderTooltip(HEADER_TOOLTIPS[col], info);
+      });
+      info.addEventListener('mouseleave', hideHeaderTooltip);
+      info.addEventListener('focus', function () {
+        showHeaderTooltip(HEADER_TOOLTIPS[col], info);
+      });
+      info.addEventListener('blur', hideHeaderTooltip);
       th.appendChild(info);
     }
     if (FILTERABLE_COLUMNS.indexOf(col) !== -1) {
@@ -579,6 +582,37 @@ function parseCSV(text) {
   return rows.filter(function (r) {
     return r.length > 1 || (r[0] && r[0].trim() !== '');
   });
+}
+
+// Header tooltips are attached to the page body with fixed positioning,
+// so they always appear on top of everything (the sticky header would
+// otherwise clip a tooltip declared inside the table)
+let headerTooltip = null;
+
+function showHeaderTooltip(text, bubbleEl) {
+  hideHeaderTooltip();
+  headerTooltip = document.createElement('div');
+  headerTooltip.className = 'header-tooltip';
+  headerTooltip.textContent = text;
+  document.body.appendChild(headerTooltip);
+  positionHeaderTooltip(bubbleEl);
+}
+
+function positionHeaderTooltip(bubbleEl) {
+  if (!headerTooltip) return;
+  const rect = bubbleEl.getBoundingClientRect();
+  const tipRect = headerTooltip.getBoundingClientRect();
+  // Default: above the bubble; if not enough room, place it below
+  let top = rect.top - tipRect.height - 8;
+  if (top < 4) top = rect.bottom + 8;
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - tipRect.width - 8));
+  headerTooltip.style.top = top + 'px';
+  headerTooltip.style.left = left + 'px';
+}
+
+function hideHeaderTooltip() {
+  if (headerTooltip) { headerTooltip.remove(); headerTooltip = null; }
 }
 </script>
 
