@@ -226,7 +226,6 @@
     box-shadow: 0 4px 12px rgba(20, 40, 90, 0.3);
     pointer-events: none;   /* the tooltip never intercepts the mouse */
   }
-  .info-bubble:hover .tooltip-text { display: block; }
 </style>
 </head>
 <body>
@@ -255,8 +254,11 @@
 // Location of the data file
 const CSV_URL = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
 
-// Hidden helper columns (used internally, never displayed)
-const HIDDEN_COLUMNS = ['Link', 'End date'];
+// Columns displayed on the page. ANY other column present in the CSV
+// (Link, End date, Attendees, Comments, or any future internal column)
+// is treated as hidden automatically.
+const VISIBLE_COLUMNS = ['Name', 'Dates', 'Year', 'City', 'Country',
+  'Topics', 'Contribution type', 'Deadline submission'];
 
 // Columns whose cells may contain several values separated by "; "
 const MULTI_VALUE_COLUMNS = ['Topics'];
@@ -322,6 +324,13 @@ function loadData() {
     });
 }
 
+// Columns to iterate over for display: only the known visible ones
+function displayColumns() {
+  return header.filter(function (col) {
+    return VISIBLE_COLUMNS.indexOf(col) !== -1;
+  });
+}
+
 // An event is active if its End date (YYYY-MM-DD) is today or later
 function isActive(e) {
   const raw = e['End date'];
@@ -356,7 +365,7 @@ function isUrgentDeadline(e) {
 }
 
 // True if the Deadline submission cell is not a recognisable date
-// (e.g. "TBA", "Not defined yet") — treated as "not announced yet"
+// (e.g. "To be announced", "Closed", "TBA") — treated as "not announced yet"
 function isUndefinedDeadline(e) {
   return parseDeadline(e['Deadline submission']) === null &&
          (e['Deadline submission'] || '') !== '';
@@ -383,10 +392,11 @@ function matchesFilters(e) {
 
 function renderTable() {
   const table = document.getElementById('events-table');
+  const cols = displayColumns();
+
   const thead = document.createElement('thead');
   const trh = document.createElement('tr');
-  header.forEach(function (col) {
-    if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
+  cols.forEach(function (col) {
     const th = document.createElement('th');
     if (WRAP_COLUMNS.indexOf(col) !== -1) th.classList.add('wrap');
     if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) th.classList.add('align-right');
@@ -430,8 +440,7 @@ function renderTable() {
   const visible = activeEvents.filter(matchesFilters);
   visible.forEach(function (e) {
     const tr = document.createElement('tr');
-    header.forEach(function (col) {
-      if (HIDDEN_COLUMNS.indexOf(col) !== -1) return;
+    cols.forEach(function (col) {
       const td = document.createElement('td');
       if (WRAP_COLUMNS.indexOf(col) !== -1) td.classList.add('wrap');
       if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-right');
@@ -458,7 +467,7 @@ function renderTable() {
         td.classList.add('urgent');
         td.textContent = e[col] || '';
       } else if (col === 'Deadline submission' && isUndefinedDeadline(e)) {
-        // Submission phase not announced yet: grey italic
+        // Submission phase not announced / closed: grey italic
         td.classList.add('deadline-tbd');
         td.textContent = e[col] || '';
       } else {
@@ -558,32 +567,6 @@ function closeDropdown() {
   if (openDropdown) { openDropdown.panel.remove(); openDropdown = null; }
 }
 
-// Minimal CSV parser handling quoted fields and escaped quotes ("")
-function parseCSV(text) {
-  const rows = [];
-  let row = [];
-  let field = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; }
-      } else { field += c; }
-    } else {
-      if (c === '"') { inQuotes = true; }
-      else if (c === ',') { row.push(field); field = ''; }
-      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
-      else if (c === '\r') { /* ignored */ }
-      else { field += c; }
-    }
-  }
-  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }
-  return rows.filter(function (r) {
-    return r.length > 1 || (r[0] && r[0].trim() !== '');
-  });
-}
-
 // Header tooltips are attached to the page body with fixed positioning,
 // so they always appear on top of everything (the sticky header would
 // otherwise clip a tooltip declared inside the table)
@@ -613,6 +596,32 @@ function positionHeaderTooltip(bubbleEl) {
 
 function hideHeaderTooltip() {
   if (headerTooltip) { headerTooltip.remove(); headerTooltip = null; }
+}
+
+// Minimal CSV parser handling quoted fields and escaped quotes ("")
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; }
+      } else { field += c; }
+    } else {
+      if (c === '"') { inQuotes = true; }
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c === '\r') { /* ignored */ }
+      else { field += c; }
+    }
+  }
+  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }
+  return rows.filter(function (r) {
+    return r.length > 1 || (r[0] && r[0].trim() !== '');
+  });
 }
 </script>
 
