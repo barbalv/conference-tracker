@@ -190,7 +190,7 @@
   .dd-list label:hover { background: var(--grey-bg); }
   input[type="checkbox"] { accent-color: var(--eu-blue); }
 
-  /* ---------- Info tooltip on header ---------- */
+  /* ---------- Info bubbles (header + per-row "Information") ---------- */
   .info-bubble {
     display: inline-block;
     margin-left: 5px;
@@ -209,8 +209,8 @@
     user-select: none;
     vertical-align: middle;
   }
-  /* Tooltip panel attached to the page body (fixed positioning),
-     so it can never be hidden behind the sticky header or the table */
+  /* Tooltip panels attached to the page body (fixed positioning),
+     so they can never be hidden behind the sticky header or the table */
   .header-tooltip {
     position: fixed;
     z-index: 1200;
@@ -255,8 +255,8 @@
 const CSV_URL = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
 
 // Columns displayed on the page. ANY other column present in the CSV
-// (Link, End date, Attendees, Comments, or any future internal column)
-// is treated as hidden automatically.
+// (Link, End date, Attendees, Comments, Information, or any future
+// internal column) is treated as hidden automatically.
 const VISIBLE_COLUMNS = ['Name', 'Dates', 'Year', 'City', 'Country',
   'Topics', 'Contribution type', 'Deadline submission'];
 
@@ -279,6 +279,11 @@ const HEADER_TOOLTIPS = {
   'Contribution type': 'Most of the events include a presentation. Unless this entry specifies Panel or Attendee, a presentation on top of the specified entry is very likely.'
 };
 
+// Column containing optional per-event messages. If a row has text in
+// this column, an info bubble appears next to the conference name and
+// shows the message on hover.
+const INFO_COLUMN = 'Information';
+
 let header = [];
 let activeEvents = [];
 const filters = new Map(); // column name -> Set of selected values
@@ -289,7 +294,7 @@ document.addEventListener('DOMContentLoaded', function () {
     renderTable();
   });
   document.addEventListener('click', closeDropdown);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDropdown(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDropdown(); hideHeaderTooltip(); } });
   loadData();
 });
 
@@ -390,6 +395,25 @@ function matchesFilters(e) {
   return true;
 }
 
+// Creates an info bubble that shows "text" on hover / keyboard focus.
+// Used both for header tooltips and for the per-event Information bubble.
+function createInfoBubble(text) {
+  const info = document.createElement('span');
+  info.className = 'info-bubble';
+  info.textContent = 'i';
+  info.tabIndex = 0;   // also reachable with the keyboard
+  info.setAttribute('role', 'note');
+  info.addEventListener('mouseenter', function () {
+    showHeaderTooltip(text, info);
+  });
+  info.addEventListener('mouseleave', hideHeaderTooltip);
+  info.addEventListener('focus', function () {
+    showHeaderTooltip(text, info);
+  });
+  info.addEventListener('blur', hideHeaderTooltip);
+  return info;
+}
+
 function renderTable() {
   const table = document.getElementById('events-table');
   const cols = displayColumns();
@@ -406,19 +430,7 @@ function renderTable() {
     label.textContent = col;
     th.appendChild(label);
     if (HEADER_TOOLTIPS[col]) {
-      const info = document.createElement('span');
-      info.className = 'info-bubble';
-      info.textContent = 'i';
-      info.tabIndex = 0;   // also reachable with the keyboard
-      info.addEventListener('mouseenter', function () {
-        showHeaderTooltip(HEADER_TOOLTIPS[col], info);
-      });
-      info.addEventListener('mouseleave', hideHeaderTooltip);
-      info.addEventListener('focus', function () {
-        showHeaderTooltip(HEADER_TOOLTIPS[col], info);
-      });
-      info.addEventListener('blur', hideHeaderTooltip);
-      th.appendChild(info);
+      th.appendChild(createInfoBubble(HEADER_TOOLTIPS[col]));
     }
     if (FILTERABLE_COLUMNS.indexOf(col) !== -1) {
       const btn = document.createElement('button');
@@ -446,14 +458,22 @@ function renderTable() {
       if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-right');
       if (CENTER_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-center');
 
-      if (col === 'Name' && e['Link']) {
-        // The hidden Link column turns the conference name into a hyperlink
-        const a = document.createElement('a');
-        a.href = e['Link'];
-        a.target = '_blank';   // opens in a new tab
-        a.rel = 'noopener';
-        a.textContent = e['Name'] || 'Link';
-        td.appendChild(a);
+      if (col === 'Name') {
+        if (e['Link']) {
+          // The hidden Link column turns the conference name into a hyperlink
+          const a = document.createElement('a');
+          a.href = e['Link'];
+          a.target = '_blank';   // opens in a new tab
+          a.rel = 'noopener';
+          a.textContent = e['Name'] || 'Link';
+          td.appendChild(a);
+        } else if (e['Name']) {
+          td.appendChild(document.createTextNode(e['Name']));
+        }
+        // Per-event info bubble when the Information column has a message
+        if (e[INFO_COLUMN]) {
+          td.appendChild(createInfoBubble(e[INFO_COLUMN]));
+        }
       } else if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
         // Topics rendered as individual chips instead of semicolon-separated text
         cellValues(e, col).forEach(function (kw) {
@@ -567,7 +587,7 @@ function closeDropdown() {
   if (openDropdown) { openDropdown.panel.remove(); openDropdown = null; }
 }
 
-// Header tooltips are attached to the page body with fixed positioning,
+// Tooltips are attached to the page body with fixed positioning,
 // so they always appear on top of everything (the sticky header would
 // otherwise clip a tooltip declared inside the table)
 let headerTooltip = null;
