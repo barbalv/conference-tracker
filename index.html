@@ -124,6 +124,12 @@
   /* Urgent submission deadline (within one week or passed) */
   td.urgent { color: var(--eu-red); font-weight: 700; }
 
+  /* Deadline not yet announced (any non-date text) */
+  td.deadline-tbd {
+    color: var(--grey-text);
+    font-style: italic;
+  }
+
   /* ---------- Topic chips ---------- */
   .chip {
     display: inline-block;
@@ -183,6 +189,46 @@
   }
   .dd-list label:hover { background: var(--grey-bg); }
   input[type="checkbox"] { accent-color: var(--eu-blue); }
+
+  /* ---------- Info tooltip on header ---------- */
+  .info-bubble {
+    position: relative;
+    display: inline-block;
+    margin-left: 5px;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
+    text-align: center;
+    font-size: 0.72em;
+    font-weight: 700;
+    font-style: normal;
+    color: var(--eu-blue);
+    background: #fff;
+    border: 1.5px solid var(--eu-blue);
+    border-radius: 50%;
+    cursor: help;
+    user-select: none;
+    vertical-align: middle;
+  }
+  .info-bubble .tooltip-text {
+    display: none;
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 260px;
+    background: var(--eu-blue-dark);
+    color: #fff;
+    font-size: 0.85em;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(20, 40, 90, 0.3);
+    z-index: 1100;
+  }
+  .info-bubble:hover .tooltip-text { display: block; }
 </style>
 </head>
 <body>
@@ -227,6 +273,11 @@ const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
 // Columns whose entries are aligned on the right / centre
 const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission', 'City', 'Country'];
 const CENTER_ALIGN_COLUMNS = ['Year'];
+
+// Optional explanatory tooltips shown next to certain column headers
+const HEADER_TOOLTIPS = {
+  'Contribution type': 'Most of the events include a presentation. Unless this entry specifies Panel or Attendee, a presentation on top of the specified entry is very likely.'
+};
 
 let header = [];
 let activeEvents = [];
@@ -306,6 +357,13 @@ function isUrgentDeadline(e) {
   return d <= limit;
 }
 
+// True if the Deadline submission cell is not a recognisable date
+// (e.g. "TBA", "Not defined yet") — treated as "not announced yet"
+function isUndefinedDeadline(e) {
+  return parseDeadline(e['Deadline submission']) === null &&
+         (e['Deadline submission'] || '') !== '';
+}
+
 // Values of a cell for filtering purposes (split on ";" for multi-value columns)
 function cellValues(e, col) {
   const v = e[col] || '';
@@ -339,6 +397,16 @@ function renderTable() {
     label.className = 'col-label';
     label.textContent = col;
     th.appendChild(label);
+    if (HEADER_TOOLTIPS[col]) {
+      const info = document.createElement('span');
+      info.className = 'info-bubble';
+      info.textContent = 'i';
+      const tip = document.createElement('span');
+      tip.className = 'tooltip-text';
+      tip.textContent = HEADER_TOOLTIPS[col];
+      info.appendChild(tip);
+      th.appendChild(info);
+    }
     if (FILTERABLE_COLUMNS.indexOf(col) !== -1) {
       const btn = document.createElement('button');
       btn.className = 'filter-arrow';
@@ -385,6 +453,10 @@ function renderTable() {
       } else if (col === 'Deadline submission' && isUrgentDeadline(e)) {
         // Deadline within one week (or passed): bold red, on this cell only
         td.classList.add('urgent');
+        td.textContent = e[col] || '';
+      } else if (col === 'Deadline submission' && isUndefinedDeadline(e)) {
+        // Submission phase not announced yet: grey italic
+        td.classList.add('deadline-tbd');
         td.textContent = e[col] || '';
       } else {
         td.textContent = e[col] || '';
