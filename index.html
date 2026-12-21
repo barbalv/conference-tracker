@@ -493,13 +493,15 @@ function isUrgentDeadline(e) {
 }
 
 // The value of a cell as it is DISPLAYED, used for both the table and
-// the filter options. For Deadline submission, a date entry is rendered
-// as "DD Month YYYY"; free text (To be announced, etc.) stays as typed.
+// the filter options. For Deadline submission: a passed date displays
+// as "Closed", a future date as "DD Month YYYY", and free text
+// (To be announced, etc.) stays as typed.
 function displayValue(e, col) {
   if (col === 'Dates') {
     return buildDatesDisplay(e);
   }
   if (col === 'Deadline submission') {
+    if (isPassedDeadline(e)) return 'Closed';
     const d = parseISODate(e[col]);
     return d ? formatISODate(d) : (e[col] || '');
   }
