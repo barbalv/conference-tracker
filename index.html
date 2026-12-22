@@ -1,119 +1,876 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Conference Tracker</title>
-  <style>
-    body {font-family: Arial, Helvetica, sans-serif; margin:2rem;}
-    table {border-collapse: collapse; width: 100%;}
-    th, td {border: 1px solid #ddd; padding: 0.6rem; text-align: left;}
-    th {background-color: #f2f2f2;}
-    tr:hover {background-color:#f9f9f9;}
-    #keyword-filters {margin: 1rem 0;}
-    #keyword-filters label {display: inline-block; margin: 0 1rem 0.5rem 0;}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conference tracker</title>
+<style>
+  :root {
+    --eu-blue: #003399;
+    --eu-blue-dark: #00266e;
+    --eu-red: #a2001d;
+    --grey-bg: #f4f6f9;
+    --grey-border: #d7dde5;
+    --grey-text: #5a6472;
+    --chip-bg: #e9effb;
+    --chip-border: #b9c9ea;
+    --chip-text: #1c3f94;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    margin: 0;
+    background: var(--grey-bg);
+    color: #222;
+    font-size: 15px;
+  }
+
+  /* ---------- Banner ---------- */
+  .banner {
+    background: linear-gradient(135deg, var(--eu-blue-dark), var(--eu-blue));
+    color: #fff;
+    padding: 28px 32px 22px;
+  }
+  .banner h1 {
+    margin: 0 0 4px;
+    font-size: 1.5em;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .banner .subtitle {
+    color: #c9d6f2;
+    font-size: 0.95em;
+    margin: 0;
+  }
+  .banner .accent {
+    height: 4px;
+    width: 120px;
+    background: var(--eu-red);
+    border-radius: 2px;
+    margin-top: 14px;
+  }
+
+  /* ---------- Layout ---------- */
+  .container {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  #count { color: var(--grey-text); font-size: 0.92em; margin: 0; }
+  #status { color: var(--eu-red); font-weight: 600; margin: 0; }
+
+  #clear-filters {
+    background: #fff;
+    color: var(--eu-blue);
+    border: 1px solid var(--eu-blue);
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  #clear-filters:hover { background: var(--eu-blue); color: #fff; }
+
+  /* ---------- Table ---------- */
+  .table-wrap {
+    overflow-x: auto;
+    background: #fff;
+    border: 1px solid var(--grey-border);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(20, 40, 90, 0.08);
+  }
+  table { border-collapse: collapse; min-width: 100%; }
+  th, td {
+    border-bottom: 1px solid #e8ecf2;
+    padding: 10px 14px;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;          /* columns keep their natural width */
+    overflow-wrap: normal;
+  }
+  th {
+    background: #f0f4fa;
+    color: var(--eu-blue-dark);
+    position: sticky;
+    top: 0;
+    font-weight: 600;
+    border-bottom: 2px solid var(--eu-blue);
+  }
+  tbody tr:hover { background: #f5f8fd; }
+  td.wrap, th.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 140px; }
+
+  /* Column-specific alignment */
+  th.align-right, td.align-right { text-align: right; }
+  th.align-center, td.align-center { text-align: center; }
+
+  td a {
+    color: var(--eu-blue);
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1px dotted var(--eu-blue);
+  }
+  td a:hover { color: var(--eu-red); border-bottom-color: var(--eu-red); }
+
+  /* Invalid dates in the Dates column */
+  td.date-error { color: var(--eu-red); font-weight: 700; }
+
+  /* Urgent submission deadline (within two weeks) */
+  td.urgent { color: var(--eu-red); font-weight: 700; }
+
+  /* Deadline not announced, already closed, etc. */
+  td.deadline-tbd {
+    color: var(--grey-text);
+    font-style: italic;
+  }
+
+  /* ---------- Topic chips ---------- */
+  .chip {
+    display: inline-block;
+    background: var(--chip-bg);
+    border: 1px solid var(--chip-border);
+    color: var(--chip-text);
+    border-radius: 12px;
+    padding: 2px 10px;
+    margin: 2px 3px 2px 0;
+    font-size: 0.85em;
+    line-height: 1.5;
+  }
+
+  /* ---------- Filter and sort buttons in headers ---------- */
+  .col-label { display: block; }
+  .filter-arrow, .sort-arrow {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85em;
+    padding: 2px 7px;
+    margin-top: 3px;
+    color: var(--eu-blue);
+  }
+  .sort-arrow { font-size: 0.9em; margin-right: 3px; }
+  .filter-arrow:hover, .sort-arrow:hover {
+    background: var(--eu-blue);
+    color: #fff;
+    border-color: var(--eu-blue);
+  }
+  /* Active sort indicator stands out */
+  .sort-arrow.active {
+    background: var(--eu-blue);
+    color: #fff;
+    border-color: var(--eu-blue);
+  }
+  .filter-dropdown {
+    position: fixed;
+    z-index: 1000;
+    background: #fff;
+    border: 1px solid var(--grey-border);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(20, 40, 90, 0.18);
+    padding: 10px 12px;
+    max-height: 320px;
+    overflow-y: auto;
+    min-width: 190px;
+  }
+  .dd-title {
+    font-weight: 600;
+    color: var(--eu-blue-dark);
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--grey-border);
+    padding-bottom: 6px;
+  }
+  .dd-select-all { display: block; margin-bottom: 6px; font-size: 0.88em; color: var(--grey-text); }
+  .dd-list label {
+    display: block;
+    padding: 3px 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    border-radius: 4px;
+  }
+  .dd-list label:hover { background: var(--grey-bg); }
+  input[type="checkbox"] { accent-color: var(--eu-blue); }
+
+  /* ---------- Info and warning bubbles ---------- */
+  .info-bubble, .warning-bubble {
+    display: inline-block;
+    margin-left: 5px;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
+    text-align: center;
+    font-size: 0.72em;
+    font-weight: 700;
+    font-style: normal;
+    border-radius: 50%;
+    cursor: help;
+    user-select: none;
+    vertical-align: middle;
+  }
+  .info-bubble {
+    color: var(--eu-blue);
+    background: #fff;
+    border: 1.5px solid var(--eu-blue);
+  }
+  .warning-bubble {
+    color: #fff;
+    background: var(--eu-red);
+    border: 1.5px solid var(--eu-red);
+  }
+  /* Tooltip panels attached to the page body (fixed positioning),
+     so they can never be hidden behind the sticky header or the table */
+  .header-tooltip {
+    position: fixed;
+    z-index: 1200;
+    width: 280px;
+    background: var(--eu-blue-dark);
+    color: #fff;
+    font-size: 0.85em;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(20, 40, 90, 0.3);
+    pointer-events: none;   /* the tooltip never intercepts the mouse */
+  }
+  .header-tooltip.warning {
+    background: var(--eu-red);
+  }
+</style>
 </head>
 <body>
 
-<h1>Conference Tracker – basic view</h1>
+<div class="banner">
+  <h1>Conference tracker</h1>
+  <p class="subtitle">Transport and Mobility &mdash; Upcoming conferences and events</p>
+  <div class="accent"></div>
+</div>
 
-<fieldset id="keyword-filters" aria-describedby="filter-help">
-  <legend>Filter by keyword</legend>
-  <p id="filter-help">Select one or more keywords to show conferences matching any selected keyword. Leave all unchecked to show every conference.</p>
-  <div id="keyword-options"></div>
-</fieldset>
+<div class="container">
+  <div class="toolbar">
+    <button id="clear-filters" type="button">Clear all filters</button>
+    <p id="status">Loading events…</p>
+    <p id="count"></p>
+  </div>
 
-<table id="conf-table">
-  <thead>
-    <tr>
-      <th>Conference name</th>
-      <th>Date</th>
-      <th>Location</th>
-      <th>Keywords</th>
-    </tr>
-  </thead>
-  <tbody>
-    <!-- rows will be filled by JavaScript -->
-  </tbody>
-</table>
+  <div class="table-wrap">
+    <table id="events-table"></table>
+  </div>
+</div>
 
 <script>
-  // 1. fetch the CSV file from the repository (raw URL)
-  const csvUrl = 'https://raw.githubusercontent.com/barbalv/conference-tracker/main/conferences.csv';
+'use strict';
 
-  // 2. simple CSV parser (handles commas inside quotes)
-  function parseCSV(text) {
-    const rows = [];
-    const lines = text.trim().split('\n');
-    const header = lines.shift().split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(h=>h.replace(/^"|"$/g,''));
-    for (const line of lines) {
-      const cols = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.replace(/^"|"$/g,''));
-      const row = {};
-      header.forEach((h,i)=>row[h]=cols[i]||'');
-      rows.push(row);
-    }
-    return rows;
-  }
+// Location of the data file
+const CSV_URL = 'https://raw.githubusercontent.com/barbalv/conference-tracker/New-interface/conferences.csv';
 
-  function getKeywords(value) {
-    return value.split(';').map(keyword => keyword.trim()).filter(Boolean);
-  }
+// Columns displayed on the page. ANY other column present in the CSV
+// (Start date, End date, Link, Attendees, Information, Comments, or any
+// future internal column) is treated as hidden automatically.
+// EXCEPTION: the "Dates" column is GENERATED from the Start date / End
+// date columns and is always displayed when those inputs exist.
+const VISIBLE_COLUMNS = ['Name', 'Dates', 'Year', 'City', 'Country',
+  'Topics', 'Contribution type', 'Deadline submission'];
 
-  function renderKeywordFilters(data) {
-    const options = document.querySelector('#keyword-options');
-    const keywords = [...new Set(data.flatMap(item => getKeywords(item.keywords)))].sort((a, b) => a.localeCompare(b));
+// Hidden date columns used as inputs: the visible Dates column is
+// GENERATED from them ("DD to DD Month" or "DD Month to DD Month").
+const START_DATE_COLUMN = 'Start date';
+const END_DATE_COLUMN = 'End date';
 
-    keywords.forEach((keyword, index) => {
-      const label = document.createElement('label');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = keyword;
-      checkbox.id = `keyword-${index}`;
-      checkbox.addEventListener('change', filterRows);
-      label.htmlFor = checkbox.id;
-      label.append(checkbox, ` ${keyword}`);
-      options.appendChild(label);
-    });
-  }
+// Columns whose cells may contain several values separated by "; "
+const MULTI_VALUE_COLUMNS = ['Topics'];
 
-  function filterRows() {
-    const selectedKeywords = new Set(
-      [...document.querySelectorAll('#keyword-options input:checked')]
-        .map(checkbox => checkbox.value.toLocaleLowerCase())
-    );
+// Columns with a dropdown filter
+const FILTERABLE_COLUMNS = ['Name', 'Year', 'Country',
+  'Topics', 'Contribution type', 'Deadline submission'];
 
-    document.querySelectorAll('#conf-table tbody tr').forEach(row => {
-      const rowKeywords = getKeywords(row.dataset.keywords).map(keyword => keyword.toLocaleLowerCase());
-      row.hidden = selectedKeywords.size > 0 && !rowKeywords.some(keyword => selectedKeywords.has(keyword));
-    });
-  }
+// Columns that can be sorted by clicking the arrow in the header
+const SORTABLE_COLUMNS = ['Name', 'Dates'];
 
-  // 3. render rows into the table and create keyword filters
-  fetch(csvUrl)
-    .then(r => {
-      if (!r.ok) throw new Error(`CSV request failed: ${r.status}`);
-      return r.text();
-    })
-    .then(text => {
-      const data = parseCSV(text);
-      const tbody = document.querySelector('#conf-table tbody');
-      renderKeywordFilters(data);
-      data.forEach(item => {
-        const tr = document.createElement('tr');
-        tr.dataset.keywords = item.keywords;
-        [item.name, item.date, item.location, item.keywords].forEach(value => {
-          const td = document.createElement('td');
-          td.textContent = value;
-          tr.appendChild(td);
-        });
-        tbody.appendChild(tr);
+// Columns where text wrapping is allowed (all others stay on one line)
+const WRAP_COLUMNS = ['Name', 'Topics', 'Contribution type'];
+
+// Columns whose entries are aligned on the right / centre
+const RIGHT_ALIGN_COLUMNS = ['Dates', 'Deadline submission'];
+const CENTER_ALIGN_COLUMNS = ['Year'];
+
+// Number of days before a deadline at which it becomes urgent (bold red)
+const URGENT_DEADLINE_DAYS = 14;
+
+// Optional explanatory tooltips shown next to certain column headers
+const HEADER_TOOLTIPS = {
+  'Contribution type': 'Most of the events include a presentation. Unless this entry specifies Panel or Attendee, a presentation on top of the specified entry is very likely.'
+};
+
+// Column containing optional per-event messages. If a row has text in
+// this column, an info bubble appears next to the conference name and
+// shows the message on hover.
+const INFO_COLUMN = 'Information';
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+
+let header = [];
+let activeEvents = [];
+const filters = new Map(); // column name -> Set of SELECTED (kept) values
+
+// Sorting state. The default order is Dates, ascending (chronological).
+let sortState = { col: 'Dates', dir: 'asc' };
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+document.addEventListener('DOMContentLoaded', function () {
+  document.getElementById('clear-filters').addEventListener('click', function () {
+    filters.clear();
+    sortState = { col: 'Dates', dir: 'asc' };   // also restores the default order
+    renderTable();
+  });
+  document.addEventListener('click', closeDropdown);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDropdown(); hideHeaderTooltip(); } });
+  loadData();
+});
+
+function loadData() {
+  // Time-stamp added to bypass any cached version of the CSV
+  fetch(CSV_URL + '?t=' + Date.now())
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (text) {
+      // Remove the BOM that Excel adds at the start of UTF-8 CSV files
+      text = text.replace(/^\uFEFF/, '');
+      const rows = parseCSV(text);
+      if (rows.length < 2) throw new Error('the CSV file appears to be empty');
+      header = rows[0].map(function (h) { return h.trim(); });
+      activeEvents = rows.slice(1)
+        .filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); })
+        .map(function (r) {
+          const e = {};
+          header.forEach(function (h, i) { e[h] = (r[i] || '').trim(); });
+          return e;
+        })
+        .filter(isActive);
+      // Default chronological order based on the hidden End date column
+      activeEvents.sort(function (a, b) {
+        return String(a[END_DATE_COLUMN]).localeCompare(String(b[END_DATE_COLUMN]));
       });
+      renderTable();
+      document.getElementById('status').textContent = '';
     })
-    .catch(err => {
-      console.error('Could not load CSV:', err);
-      document.body.insertAdjacentHTML('beforeend',
-        '<p style="color:red;">Error loading conference data.</p>');
+    .catch(function (err) {
+      document.getElementById('status').textContent =
+        'Error loading conferences.csv: ' + err.message;
     });
+}
+
+// Columns to iterate over for display. A column is shown if it is in
+// VISIBLE_COLUMNS and present in the CSV — except "Dates", which is
+// always shown (in its planned position) as long as the Start date or
+// End date columns exist, since its content is generated by the code.
+function displayColumns() {
+  const cols = [];
+  VISIBLE_COLUMNS.forEach(function (col) {
+    if (col === 'Dates') {
+      if (header.indexOf(START_DATE_COLUMN) !== -1 || header.indexOf(END_DATE_COLUMN) !== -1) {
+        cols.push('Dates');
+      }
+    } else if (header.indexOf(col) !== -1) {
+      cols.push(col);
+    }
+  });
+  return cols;
+}
+
+// Parse a date written as "YYYY-MM-DD". Returns a Date, or null if the
+// text is not in the expected format or is not a real calendar date.
+// Used for Start date, End date AND Deadline submission.
+function parseISODate(text) {
+  const m = String(text || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const date = new Date(y, mo - 1, d);
+  // Rejects dates such as 2026-02-31 (rolled over to March by Date)
+  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
+  return date;
+}
+
+// Renders a Date as "DD Month YYYY" (e.g. "09 April 2027")
+function formatISODate(date) {
+  const dd = ('0' + date.getDate()).slice(-2);
+  return dd + ' ' + MONTH_NAMES[date.getMonth()] + ' ' + date.getFullYear();
+}
+
+// An event is active if its End date (YYYY-MM-DD) is today or later.
+// Rows without a valid End date are kept visible.
+function isActive(e) {
+  const end = parseISODate(e[END_DATE_COLUMN]);
+  if (!end) return true;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return end >= today;
+}
+
+// Returns {start, end} as Dates, or null when the dates are missing,
+// malformed, or when the End date is before the Start date.
+function eventDateRange(e) {
+  const start = parseISODate(e[START_DATE_COLUMN]);
+  const end = parseISODate(e[END_DATE_COLUMN]);
+  if (!start || !end) return null;
+  if (end < start) return null;
+  return { start: start, end: end };
+}
+
+// Builds the visible Dates text from the hidden Start/End date columns:
+// "DD to DD Month" within the same month, "DD Month to DD Month" across
+// months. Returns "Error" for any invalid input.
+function buildDatesDisplay(e) {
+  const range = eventDateRange(e);
+  if (!range) return 'Error';
+  const dd = function (d) { return ('0' + d.getDate()).slice(-2); };
+  const s = range.start, en = range.end;
+  if (s.getMonth() === en.getMonth() && s.getFullYear() === en.getFullYear()) {
+    return dd(s) + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()];
+  }
+  return dd(s) + ' ' + MONTH_NAMES[s.getMonth()] + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()];
+}
+
+// Human-readable label of an event's dates, e.g. "24 to 25 March 2027"
+function datesLabel(e) {
+  const range = eventDateRange(e);
+  if (!range) return '';
+  const dd = function (d) { return ('0' + d.getDate()).slice(-2); };
+  const s = range.start, en = range.end;
+  const year = ' ' + en.getFullYear();
+  if (s.getMonth() === en.getMonth() && s.getFullYear() === en.getFullYear()) {
+    return dd(s) + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()] + year;
+  }
+  return dd(s) + ' ' + MONTH_NAMES[s.getMonth()] + ' to ' + dd(en) + ' ' + MONTH_NAMES[en.getMonth()] + year;
+}
+
+// True if the two events share at least one day (inclusive bounds)
+function eventsOverlap(e1, e2) {
+  const r1 = eventDateRange(e1), r2 = eventDateRange(e2);
+  if (!r1 || !r2) return false;
+  return r1.start <= r2.end && r2.start <= r1.end;
+}
+
+// Names of the other active events overlapping the given event
+function overlappingEventNames(e) {
+  return activeEvents
+    .filter(function (other) { return other !== e && eventsOverlap(e, other); })
+    .map(function (other) {
+      const label = datesLabel(other);
+      return other['Name'] + (label ? ' (' + label + ')' : '');
+    });
+}
+
+function todayDate() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+// True if the deadline (YYYY-MM-DD) has already passed
+function isPassedDeadline(e) {
+  const d = parseISODate(e['Deadline submission']);
+  if (!d) return false;
+  return d < todayDate();
+}
+
+// True if the deadline is within the urgent window from today (not passed)
+function isUrgentDeadline(e) {
+  const d = parseISODate(e['Deadline submission']);
+  if (!d) return false;
+  const limit = new Date(todayDate().getTime() + URGENT_DEADLINE_DAYS * 24 * 60 * 60 * 1000);
+  return d >= todayDate() && d <= limit;
+}
+
+// The value of a cell as it is DISPLAYED, used for both the table and
+// the filter options. For Deadline submission: a passed date displays
+// as "Closed", a future date as "DD Month YYYY", and free text
+// (To be announced, etc.) stays as typed.
+function displayValue(e, col) {
+  if (col === 'Dates') {
+    return buildDatesDisplay(e);
+  }
+  if (col === 'Deadline submission') {
+    if (isPassedDeadline(e)) return 'Closed';
+    const d = parseISODate(e[col]);
+    return d ? formatISODate(d) : (e[col] || '');
+  }
+  return e[col] || '';
+}
+
+// Values of a cell for filtering purposes (split on ";" for multi-value columns)
+function cellValues(e, col) {
+  const v = displayValue(e, col);
+  if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
+    return v.split(';').map(function (s) { return s.trim(); })
+            .filter(function (s) { return s !== ''; });
+  }
+  return v === '' ? [] : [v];
+}
+
+// A filter is active once the user has modified the selection. Events
+// are kept only if at least one of their values is selected.
+function matchesFilters(e) {
+  for (const [col, selected] of filters) {
+    if (!selected) continue;
+    const vals = cellValues(e, col);
+    if (!vals.some(function (v) { return selected.has(v); })) return false;
+  }
+  return true;
+}
+
+// ---------- Sorting ----------
+
+// Sorts the given (already filtered) events according to sortState.
+// The default (Dates ascending / chronological) needs no explicit sort,
+// as activeEvents is already ordered chronologically on load.
+function applySorting(events) {
+  if (!sortState.col || (sortState.col === 'Dates' && sortState.dir === 'asc')) {
+    return events;
+  }
+  const dir = (sortState.dir === 'desc' ? -1 : 1);
+  const sorted = events.slice();   // do not mutate the source array
+
+  if (sortState.col === 'Name') {
+    sorted.sort(function (a, b) { return dir * collator.compare(a['Name'] || '', b['Name'] || ''); });
+
+  } else if (sortState.col === 'Dates') {
+    // Chronological by start date; events with invalid dates go last
+    sorted.sort(function (a, b) {
+      const ra = eventDateRange(a), rb = eventDateRange(b);
+      if (!ra && !rb) return 0;
+      if (!ra) return 1;
+      if (!rb) return -1;
+      return dir * (ra.start - rb.start);
+    });
+  }
+  return sorted;
+}
+
+// Cycles the sort state for a column: asc -> desc -> default -> asc...
+function cycleSort(col) {
+  if (sortState.col !== col) {
+    sortState = { col: col, dir: 'asc' };
+  } else if (sortState.dir === 'asc') {
+    sortState.dir = 'desc';
+  } else {
+    sortState = { col: 'Dates', dir: 'asc' };   // back to the default order
+  }
+  renderTable();
+}
+
+// Creates a bubble (info "i" or warning "!") that shows "text" on hover
+// or keyboard focus. "type" is 'info' (blue) or 'warning' (red).
+function createBubble(text, type) {
+  const bubble = document.createElement('span');
+  bubble.className = (type === 'warning' ? 'warning-bubble' : 'info-bubble');
+  bubble.textContent = (type === 'warning' ? '!' : 'i');
+  bubble.tabIndex = 0;   // also reachable with the keyboard
+  bubble.setAttribute('role', 'note');
+  bubble.addEventListener('mouseenter', function () {
+    showBubbleTooltip(text, bubble, type);
+  });
+  bubble.addEventListener('mouseleave', hideHeaderTooltip);
+  bubble.addEventListener('focus', function () {
+    showBubbleTooltip(text, bubble, type);
+  });
+  bubble.addEventListener('blur', hideHeaderTooltip);
+  return bubble;
+}
+
+// Creates the sort button of a sortable header, reflecting sortState
+function createSortButton(col) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sort-arrow';
+  let symbol = '\u21C5';   // ↕ unsorted
+  const isDefault = (col === 'Dates' && sortState.col === 'Dates' && sortState.dir === 'asc');
+  if (sortState.col === col && !isDefault) {
+    symbol = (sortState.dir === 'asc' ? '\u2191' : '\u2193');   // ↑ / ↓
+    btn.classList.add('active');
+  }
+  btn.textContent = symbol;
+  btn.setAttribute('aria-label', 'Sort by ' + col);
+  btn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    cycleSort(col);
+  });
+  return btn;
+}
+
+function renderTable() {
+  const table = document.getElementById('events-table');
+  const cols = displayColumns();
+
+  const thead = document.createElement('thead');
+  const trh = document.createElement('tr');
+  cols.forEach(function (col) {
+    const th = document.createElement('th');
+    if (WRAP_COLUMNS.indexOf(col) !== -1) th.classList.add('wrap');
+    if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) th.classList.add('align-right');
+    if (CENTER_ALIGN_COLUMNS.indexOf(col) !== -1) th.classList.add('align-center');
+    const label = document.createElement('span');
+    label.className = 'col-label';
+    label.textContent = col;
+    th.appendChild(label);
+    if (SORTABLE_COLUMNS.indexOf(col) !== -1) {
+      th.appendChild(createSortButton(col));
+    }
+    if (HEADER_TOOLTIPS[col]) {
+      th.appendChild(createBubble(HEADER_TOOLTIPS[col], 'info'));
+    }
+    if (FILTERABLE_COLUMNS.indexOf(col) !== -1) {
+      const btn = document.createElement('button');
+      btn.className = 'filter-arrow';
+      btn.type = 'button';
+      btn.textContent = '\u25BE';
+      btn.setAttribute('aria-label', 'Filter ' + col);
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        toggleDropdown(col, btn);
+      });
+      th.appendChild(btn);
+    }
+    trh.appendChild(th);
+  });
+  thead.appendChild(trh);
+
+  const tbody = document.createElement('tbody');
+  const visible = applySorting(activeEvents.filter(matchesFilters));
+  visible.forEach(function (e) {
+    const tr = document.createElement('tr');
+    cols.forEach(function (col) {
+      const td = document.createElement('td');
+      if (WRAP_COLUMNS.indexOf(col) !== -1) td.classList.add('wrap');
+      if (RIGHT_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-right');
+      if (CENTER_ALIGN_COLUMNS.indexOf(col) !== -1) td.classList.add('align-center');
+
+      if (col === 'Name') {
+        if (e['Link']) {
+          // The hidden Link column turns the conference name into a hyperlink
+          const a = document.createElement('a');
+          a.href = e['Link'];
+          a.target = '_blank';   // opens in a new tab
+          a.rel = 'noopener';
+          a.textContent = e['Name'] || 'Link';
+          td.appendChild(a);
+        } else if (e['Name']) {
+          td.appendChild(document.createTextNode(e['Name']));
+        }
+        // Blue info bubble when the Information column has a message
+        if (e[INFO_COLUMN]) {
+          td.appendChild(createBubble(e[INFO_COLUMN], 'info'));
+        }
+        // Red warning bubble when the event overlaps another active event
+        const overlaps = overlappingEventNames(e);
+        if (overlaps.length > 0) {
+          td.appendChild(createBubble('This event overlaps with: ' + overlaps.join(', '), 'warning'));
+        }
+      } else if (MULTI_VALUE_COLUMNS.indexOf(col) !== -1) {
+        // Topics rendered as individual chips instead of semicolon-separated text
+        cellValues(e, col).forEach(function (kw) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = kw;
+          td.appendChild(chip);
+        });
+      } else if (col === 'Dates') {
+        // Generated from the hidden Start date / End date columns
+        const text = buildDatesDisplay(e);
+        if (text === 'Error') td.classList.add('date-error');
+        td.textContent = text;
+      } else if (col === 'Deadline submission') {
+        // Date entries rendered as "DD Month YYYY"; when the date has
+        // passed, "Closed" is displayed in grey italic (the actual date
+        // remains stored in the CSV). Free text stays as typed, grey italic.
+        if (isPassedDeadline(e)) {
+          td.classList.add('deadline-tbd');
+          td.textContent = 'Closed';
+        } else if (isUrgentDeadline(e)) {
+          td.classList.add('urgent');
+          td.textContent = displayValue(e, col);
+        } else {
+          const d = parseISODate(e[col]);
+          if (d) {
+            td.textContent = displayValue(e, col);
+          } else if ((e[col] || '') !== '') {
+            td.classList.add('deadline-tbd');
+            td.textContent = e[col];
+          }
+        }
+      } else {
+        td.textContent = e[col] || '';
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  table.innerHTML = '';
+  table.appendChild(thead);
+  table.appendChild(tbody);
+  document.getElementById('count').textContent =
+    visible.length + ' event(s) shown out of ' + activeEvents.length + ' active.';
+}
+
+// Filter options are built ONLY from the currently active events
+function buildOptions(col) {
+  const set = new Set();
+  activeEvents.forEach(function (e) {
+    cellValues(e, col).forEach(function (v) { set.add(v); });
+  });
+  return Array.from(set).sort(collator.compare);
+}
+
+let openDropdown = null; // { col, panel }
+
+// Opening a dropdown: ALL options start selected (a filter only becomes
+// active when the user unchecks something). The selection is stored as
+// the set of values to KEEP.
+function toggleDropdown(col, btn) {
+  if (openDropdown && openDropdown.col === col) { closeDropdown(); return; }
+  closeDropdown();
+
+  const panel = document.createElement('div');
+  panel.className = 'filter-dropdown';
+
+  const title = document.createElement('div');
+  title.className = 'dd-title';
+  title.textContent = col;
+  panel.appendChild(title);
+
+  const options = buildOptions(col);
+  // Initial selection: everything already selected, or all options
+  let selected = filters.has(col) ? new Set(filters.get(col)) : new Set(options);
+
+  const selectAllWrap = document.createElement('label');
+  selectAllWrap.className = 'dd-select-all';
+  const selectAll = document.createElement('input');
+  selectAll.type = 'checkbox';
+  selectAll.checked = (selected.size === options.length);
+  selectAllWrap.appendChild(selectAll);
+  selectAllWrap.appendChild(document.createTextNode(' (Select all)'));
+  panel.appendChild(selectAllWrap);
+
+  function commitSelection() {
+    if (selected.size === options.length) {
+      filters.delete(col);   // everything selected = no filtering
+    } else {
+      filters.set(col, new Set(selected));
+    }
+    renderTable();
+  }
+
+  const list = document.createElement('div');
+  list.className = 'dd-list';
+  options.forEach(function (opt) {
+    const lab = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = opt;
+    cb.checked = selected.has(opt);
+    cb.addEventListener('change', function () {
+      if (cb.checked) { selected.add(cb.value); } else { selected.delete(cb.value); }
+      selectAll.checked = (selected.size === options.length);
+      commitSelection();
+    });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + opt));
+    list.appendChild(lab);
+  });
+  panel.appendChild(list);
+
+  selectAll.addEventListener('change', function () {
+    if (selectAll.checked) {
+      selected = new Set(options);
+    } else {
+      selected = new Set();
+    }
+    list.querySelectorAll('input[type=checkbox]').forEach(function (cb) {
+      cb.checked = selectAll.checked;
+    });
+    commitSelection();
+  });
+
+  panel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+  document.body.appendChild(panel);
+
+  const rect = btn.getBoundingClientRect();
+  panel.style.top = (rect.bottom + 4) + 'px';
+  panel.style.left = Math.max(8, rect.left - 100) + 'px';
+  openDropdown = { col: col, panel: panel };
+}
+
+function closeDropdown() {
+  if (openDropdown) { openDropdown.panel.remove(); openDropdown = null; }
+}
+
+// Tooltips are attached to the page body with fixed positioning,
+// so they always appear on top of everything (the sticky header would
+// otherwise clip a tooltip declared inside the table)
+let headerTooltip = null;
+
+function showBubbleTooltip(text, bubbleEl, type) {
+  hideHeaderTooltip();
+  headerTooltip = document.createElement('div');
+  headerTooltip.className = 'header-tooltip' + (type === 'warning' ? ' warning' : '');
+  headerTooltip.textContent = text;
+  document.body.appendChild(headerTooltip);
+  positionHeaderTooltip(bubbleEl);
+}
+
+function positionHeaderTooltip(bubbleEl) {
+  if (!headerTooltip) return;
+  const rect = bubbleEl.getBoundingClientRect();
+  const tipRect = headerTooltip.getBoundingClientRect();
+  // Default: above the bubble; if not enough room, place it below
+  let top = rect.top - tipRect.height - 8;
+  if (top < 4) top = rect.bottom + 8;
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - tipRect.width - 8));
+  headerTooltip.style.top = top + 'px';
+  headerTooltip.style.left = left + 'px';
+}
+
+function hideHeaderTooltip() {
+  if (headerTooltip) { headerTooltip.remove(); headerTooltip = null; }
+}
+
+// Minimal CSV parser handling quoted fields and escaped quotes ("")
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; }
+      } else { field += c; }
+    } else {
+      if (c === '"') { inQuotes = true; }
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c === '\r') { /* ignored */ }
+      else { field += c; }
+    }
+  }
+  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }
+  return rows.filter(function (r) {
+    return r.length > 1 || (r[0] && r[0].trim() !== '');
+  });
+}
 </script>
 
 </body>
